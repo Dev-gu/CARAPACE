@@ -2,6 +2,8 @@
 
 **A beetle knight. A hoard of crumbs. An entire ecosystem that wants both.**
 
+**[Play CARAPACE in your browser](https://dev-gu.github.io/CARAPACE/)** — no download or install.
+
 CARAPACE is a bug-themed, top-down arena-survival roguelite in the shape of *Brotato* and *Vampire Survivors*. You are a stag-beetle knight defending the Underboard — the wet crawlspace beneath a porch — from twenty waves of invasive bugs. Move with WASD, let your scavenged-junk weapons fire automatically, collect crumbs, and build an increasingly ridiculous loadout in the shop between waves.
 
 The signature twist is **the Molt**. Your shell is a ring of chitin plates that absorbs hits. When a layer breaks it detonates outward, then leaves you **SOFT** for 2.5 seconds: +25% move speed and +20% damage taken. Kills refill the Ecdysis meter and regrow your armour. Defence becomes a risk window, and many items are built around exploiting it.
@@ -11,6 +13,10 @@ Everything is drawn in code: bold flat vector shapes, thick ink outlines, sticke
 ---
 
 ## Run it
+
+**Play online:** [dev-gu.github.io/CARAPACE](https://dev-gu.github.io/CARAPACE/) in any modern desktop browser. Nothing to install.
+
+**Play locally:**
 
 1. Double-click **`index.html`**.
 2. That's it. It runs from `file://` in a modern desktop browser (Chrome, Edge, Firefox, Safari).

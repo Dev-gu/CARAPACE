@@ -5,7 +5,7 @@
 
 const BASE_CHARACTER = {
   hp: 60, regen: 0, speedPct: 0, armor: 0, dodge: 0, crit: 0.05,
-  critMult: 0, luck: 0, harvest: 0, pickup: 0, shells: 1, pips: 4,
+  critMult: 0, luck: 0, harvest: 0, pickup: 0, shells: 1, pips: 3,
   dashCd: 2.4, dashDist: 220, ecdysis: 0, meleePct: 0, rangedPct: 0, elemPct: 0,
   atkSpeed: 0, dmgPct: 0, lifesteal: 0, range: 0, xpGain: 0,
 };
@@ -13,7 +13,7 @@ const BASE_CHARACTER = {
 const CHARACTERS = [
   {
     id: 'clank', name: 'Clank', species: 'Stag Beetle', tagline: 'Reliable. Heavy. Polite.',
-    hp: 62, dmgPct: 0.08, armor: 2, crit: 0.05, shells: 1, pips: 4,
+    hp: 62, dmgPct: 0.08, armor: 2, crit: 0.05, shells: 1, pips: 3,
     bonuses: ['+8% Damage', '+2 Armour', 'No drawbacks'],
     drawbacks: [],
     special: {},

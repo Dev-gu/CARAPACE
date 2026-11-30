@@ -1097,8 +1097,13 @@ const Game = {
       }
       run.kills = run.stats.kills;
       reached = wave;
-      if (run.over && world.player.hp <= 0) break;
-      if (wave >= 20) { won = !!world.bossDefeated || !world.boss; break; }
+      // Any run-over state is a loss, including a lethal hit on the same frame
+      // the boss dies. Death always wins over a simultaneous wave clear.
+      if (run.over) break;
+      if (wave >= 20) {
+        won = !!world.bossDefeated || (world.waveEnded && !world.boss);
+        break;
+      }
 
       // Auto level-ups.
       let guard = 0;

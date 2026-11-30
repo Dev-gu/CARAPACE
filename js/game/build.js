@@ -38,7 +38,7 @@ const Build = {
     const s = {
       maxHp: 0, regen: 0, lifesteal: 0, dmgPct: 0, meleePct: 0, rangedPct: 0, elemPct: 0,
       atkSpeed: 0, crit: 0, critMult: 0, range: 0, armor: 0, dodge: 0, speedPct: 0,
-      luck: 0, harvest: 0, pickup: 120, xpGain: 0, shells: 1, pips: 4, ecdysis: 0,
+      luck: 0, harvest: 0, pickup: 120, xpGain: 0, shells: 1, pips: 3, ecdysis: 0,
       burstDmg: 0, knockMul: 1, specials: {}, dashCd: char.dashCd || 2.4,
       moveSpeed: 300, setBonus: { melee: 0, ranged: 0, elemental: 0, support: 0 },
     };
@@ -95,12 +95,15 @@ const Build = {
       s.setBonus[k] = n >= 6 ? tiers[2] : n >= 4 ? tiers[1] : n >= 2 ? tiers[0] : 0;
     }
 
-    // Clamp and derive.
+    // Clamp and derive. Recovery has a ceiling: stacking every regen and
+    // lifesteal source previously made late-run health self-refilling.
     s.dodge = U.clamp(s.dodge, 0, 0.6);
     s.crit = U.clamp(s.crit, 0, 0.9);
+    s.regen = Math.min(1.2, Math.max(0, s.regen));
+    s.lifesteal = Math.max(0, s.lifesteal);
     s.maxHp = Math.max(10, Math.round(s.maxHp));
     s.shells = U.clamp(Math.round(s.shells), 0, 6);
-    s.pips = U.clamp(Math.round(s.pips), 1, 10);
+    s.pips = U.clamp(Math.round(s.pips), 1, 6);
     s.moveSpeed = U.clamp(300 * (1 + s.speedPct), 120, 620);
     // Negative armour increases damage taken; it is not silently discarded.
     s.armor = Math.max(-40, s.armor);

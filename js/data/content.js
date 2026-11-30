@@ -9,9 +9,9 @@ const STAT_DEFS = [
   { key: 'maxHp', name: 'Max HP', icon: 'heart', color: '#ff7d7d', fmt: (v) => Math.round(v),
     desc: 'Your maximum health. At zero you become compost.' },
   { key: 'regen', name: 'HP Regen', icon: 'drop', color: '#7fe0c0', fmt: (v) => v.toFixed(1) + '/s',
-    desc: 'Heals this much HP every second while a wave is running.' },
+    desc: 'Heals this much HP every second while a wave is running. Capped at 1.2 HP/s.' },
   { key: 'lifesteal', name: 'Life Steal', icon: 'potion', color: '#ff4d5e', fmt: (v) => Math.round(v * 100) + '%',
-    desc: 'Heals this percentage of all damage you deal.' },
+    desc: 'Heals this percentage of all damage you deal, capped at 2 HP/s.' },
   { key: 'dmgPct', name: 'Damage', icon: 'thorn', color: '#e5cf9a', fmt: (v) => '+' + Math.round(v * 100) + '%',
     desc: 'Multiplies all weapon damage: final = base × (1 + Damage% + class%).' },
   { key: 'meleePct', name: 'Melee Damage', icon: 'fist', color: '#e08b5f', fmt: (v) => '+' + Math.round(v * 100) + '%',
@@ -43,9 +43,9 @@ const STAT_DEFS = [
   { key: 'xpGain', name: 'XP Gain', icon: 'eye', color: '#c58cff', fmt: (v) => '+' + Math.round(v * 100) + '%',
     desc: 'Multiplies XP from every crumb and every kill.' },
   { key: 'shells', name: 'Shell Layers', icon: 'shell', color: '#e0a06b', fmt: (v) => Math.round(v),
-    desc: 'MOLT: each layer absorbs its hits (pips), then bursts. Refill the Ecdysis meter to regrow one layer.' },
+    desc: 'MOLT: each layer absorbs its hits (pips), but 25% of each hit chips through. Refill the Ecdysis meter to regrow one layer.' },
   { key: 'pips', name: 'Hits per Shell', icon: 'shield', color: '#c98a5b', fmt: (v) => Math.round(v),
-    desc: 'How many hits each shell layer absorbs before it breaks. Base is 4.' },
+    desc: 'How many hits each shell layer absorbs before it breaks. Capped at 6.' },
   { key: 'ecdysis', name: 'Ecdysis', icon: 'hourglass', color: '#f6c453', fmt: (v) => '+' + Math.round(v * 100) + '%',
     desc: 'Kills fill the Ecdysis meter; when full, a shell layer regrows. This speeds that up.' },
 ];
@@ -55,8 +55,8 @@ const STAT_DEFS = [
  * Choose 1 of 4 at the end of each wave for every level gained.
  * ------------------------------------------------------------------ */
 const LEVEL_UPGRADES = [
-  { id: 'hp_s', name: 'Chitin Patch', rarity: 'common', icon: 'heart', color: '#ff7d7d', mods: { hp: 8 }, desc: '+8 Max HP.' },
-  { id: 'hp_m', name: 'Hardened Plates', rarity: 'uncommon', icon: 'shell', color: '#e0a06b', mods: { hp: 16 }, desc: '+16 Max HP.' },
+  { id: 'hp_s', name: 'Chitin Patch', rarity: 'common', icon: 'heart', color: '#ff7d7d', mods: { hp: 5 }, desc: '+5 Max HP.' },
+  { id: 'hp_m', name: 'Hardened Plates', rarity: 'uncommon', icon: 'shell', color: '#e0a06b', mods: { hp: 10 }, desc: '+10 Max HP.' },
   { id: 'dmg_s', name: 'Sharper Grip', rarity: 'common', icon: 'thorn', color: '#e5cf9a', mods: { dmgPct: 0.07 }, desc: '+7% Damage.' },
   { id: 'dmg_m', name: 'Murderous Intent', rarity: 'uncommon', icon: 'fist', color: '#ff8a6a', mods: { dmgPct: 0.14 }, desc: '+14% Damage.' },
   { id: 'as_s', name: 'Twitchy', rarity: 'common', icon: 'bolt', color: '#ffd76a', mods: { atkSpeed: 0.08 }, desc: '+8% Attack Speed.' },
@@ -82,7 +82,7 @@ const LEVEL_UPGRADES = [
   { id: 'pips', name: 'Dense Shell', rarity: 'rare', icon: 'shield', color: '#c98a5b', mods: { pips: 1 }, desc: '+1 hit absorbed per shell.' },
   { id: 'shell', name: 'Extra Layer', rarity: 'rare', icon: 'shell', color: '#e0a06b', mods: { shells: 1 }, desc: '+1 Max Shell Layer.' },
   { id: 'xp', name: 'Quick Learner', rarity: 'uncommon', icon: 'eye', color: '#c58cff', mods: { xpGain: 0.15 }, desc: '+15% XP from kills and crumbs.' },
-  { id: 'big', name: 'Absolute Unit', rarity: 'rare', icon: 'star', color: '#ffd76a', mods: { hp: 24, dmgPct: 0.08, speedPct: -0.04 }, desc: '+24 HP, +8% Damage, −4% Speed.' },
+  { id: 'big', name: 'Absolute Unit', rarity: 'rare', icon: 'star', color: '#ffd76a', mods: { hp: 15, dmgPct: 0.08, speedPct: -0.04 }, desc: '+15 HP, +8% Damage, −4% Speed.' },
 ];
 
 /* ------------------------------------------------------------------ *
@@ -182,7 +182,7 @@ const TUTORIAL_STEPS = [
   { id: 'move', at: 0.5, text: 'MOVE with WASD or the arrow keys', sub: 'Diagonals are normalised — no free speed.' },
   { id: 'auto', at: 4.5, text: 'Your weapons fire themselves', sub: 'Stay near bugs and they will handle the aiming.' },
   { id: 'crumbs', at: 9, text: 'Collect CRUMBS', sub: 'They are money AND experience. They pull toward you.' },
-  { id: 'shell', at: 14, text: 'Your shell ring absorbs hits', sub: 'When a layer breaks you MOLT: a damaging burst, then 2.5s SOFT.' },
+  { id: 'shell', at: 14, text: 'Your shell ring absorbs hits', sub: 'A quarter of each impact chips through. When a layer breaks you MOLT.' },
   { id: 'dash', at: 21, text: 'SPACE to dash', sub: 'Brief invulnerability. Use it to escape, not to start fights.' },
   { id: 'soft', at: -1, text: 'SOFT: +25% speed, +20% damage taken', sub: 'A risk window — and the engine of many builds.' },
   { id: 'level', at: -1, text: 'LEVEL UP', sub: 'Each level grants a stat choice after the wave.' },

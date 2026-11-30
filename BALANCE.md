@@ -1,6 +1,8 @@
 # CARAPACE — Balance Report
 
-Normal is the learning difficulty: a first run should be survivable, a coherent build should clear it, and the Danger tiers carry the escalation. The bot proxy now clears 10 of 10 fixed-seed runs. That is a spot sample, not a win-rate claim; the goal is a fair Normal curve rather than an automatic win. The final pass also removed stale poison/burn DPS from recycled enemy slots, which was quietly making some runs harder than the data described.
+Normal is now the hard baseline: enemies hit hard, a quarter of every shell hit chips through, and recovery is capped so a run cannot simply refill to full. The bot proxy clears **2 of 5** fixed-seed runs. That is a spot sample, not a win-rate claim; the goal is a Normal curve that demands positioning and build choices rather than an automatic win. The Danger tiers escalate from there.
+
+This report supersedes the previous forgiving-Normal pass. The earlier 10/10 sample was measured before the hardening changes and no longer describes the shipped game.
 
 All numbers below are the values in the shipped data/engine, not early design targets.
 
@@ -19,12 +21,13 @@ All numbers below are the values in the shipped data/engine, not early design ta
 - **Cooldown** = `max(0.06, weapon.cd / ((1 + atkSpeed) × (1 + 0.04 × (tier − 1))))`.
 - **Crit** = `chance = clamp(critPct, 0, 0.90)`; damage `× (weapon.critMul + critMult)`.
 - **Range** = `weapon.range + range`. This now extends melee thrust, swing, cone, slam and spin reach as well as targeting range.
-- **Armour reduction** = `min(0.70, armor / (armor + 55))` for positive values. Negative armour adds damage taken on a linear curve, `1 + min(0.80, −armor / 55)`, so the −40 floor is about +73% rather than a 3.7× multiplier.
+- **Armour reduction** = `min(0.70, armor / (armor + 75))` for positive values. Negative armour adds damage taken on a linear curve, `1 + min(0.80, −armor / 55)`, so the −40 floor is about +73% rather than a 3.7× multiplier.
 - **Dodge** = `clamp(dodgePct, 0, 0.60)`; a dodged hit deals no damage and consumes no shell pip.
-- **Player i-frames** after a normal hit = 0.7 s; after a shell pip absorbs a hit = 0.6 s.
-- **Shells**: 0–6 layers, base 1–10 pips each. A normal hit removes one pip; a boss slam removes a whole layer.
+- **Player i-frames** after a normal hit = 0.6 s; after a shell pip absorbs a hit = 0.5 s.
+- **Shells**: 0–6 layers, base 3 pips each (capped at 6). A normal hit removes one pip. **25% of every shell-absorbed hit chips through to health**, so armour is mitigation, not immunity.
 - **Molt burst**: damage and knockback in a ring; 0.6 s invulnerability; then **SOFT** for 2.5 s (+25% speed, +20% damage taken).
-- **Between waves**: recover **25% of max HP** (minimum 5) before the level-up/shop screens. This is deliberately generous: chip damage across many waves should not become an unavoidable death.
+- **Between waves**: recover **4% of max HP** (minimum 2) before the level-up/shop screens. Recovery is deliberately limited so mistakes have to be repaired by play, not erased by the shop screen.
+- **Recovery caps**: regen is capped at **1.2 HP/s**; life-steal healing is capped at **2 HP/s**. The percentage on the stat sheet remains truthful because the ceiling is on healing per second, not on the stat. Dewdrops and direct ability heals are separate and uncapped.
 - **Ecdysis**: +7 per normal kill, +22 per elite, +50 per boss kill, multiplied by `(1 + ecdysis)`. At 100 the meter regrows a layer (or refills/pays crumbs at max shells).
 
 ### Enemies
@@ -33,7 +36,7 @@ All numbers below are the values in the shipped data/engine, not early design ta
 - **Boss HP** = `base × bossHpMul × (1 + 0.15(w−1)) × max(0.85, d.hp)`.
   - Grub Mother `bossHpMul` = 3.0 (760 base; 17 base contact damage).
   - Molted King `bossHpMul` = 3.8 (1,200 base; 22 base contact damage).
-- **Contact damage** = `base × (1 + 0.045(w−1)) × d.dmg`. Normal uses `d.dmg = 0.70`.
+- **Contact damage** = `base × (1 + 0.06(w−1)) × d.dmg`. Enemy projectiles use a `1 + 0.055(w−1)` scale. Normal uses `d.dmg = 0.90`.
 - **Boss attacks** use the same wave multiplier; ring, spit and shockwave counts were cut and all projectile attacks obey the enemy-shot ceiling.
 - **Elites**: one of Frenzied (+50% speed), Plated (+60% HP), Fecund (splits into 2 mites), Leeching (steals HP from nearby bugs). Guaranteed cache. Elite chance starts at 2% on wave 5 and reaches 13% on wave 19; Bloodline adds 8%.
 - **Spawn budget**: waves define `[start, end]` spawns/s; the rate lerps across the wave, then tapers to 30% of the end rate over the final 22% so the wave can be finished instead of peaking at the clear line.
@@ -56,14 +59,14 @@ All numbers below are the values in the shipped data/engine, not early design ta
 
 | Tier | HP | Damage | Speed | Crumbs | Luck | Unlock |
 |---|---:|---:|---:|---:|---:|---|
-| Normal | 1.00 | 0.70 | 1.00 | 1.00 | 0 | start |
-| Danger I | 1.12 | 0.82 | 1.02 | 1.05 | 1 | 1 win |
-| Danger II | 1.28 | 0.94 | 1.04 | 1.10 | 2 | 2 wins |
-| Danger III | 1.48 | 1.06 | 1.07 | 1.16 | 3 | 3 wins |
-| Danger IV | 1.70 | 1.20 | 1.10 | 1.22 | 4 | 5 wins |
-| Danger V | 2.00 | 1.38 | 1.14 | 1.30 | 6 | 8 wins |
+| Normal | 1.00 | 0.90 | 1.00 | 1.00 | 0 | start |
+| Danger I | 1.12 | 1.00 | 1.02 | 1.05 | 1 | 1 win |
+| Danger II | 1.28 | 1.12 | 1.04 | 1.10 | 2 | 2 wins |
+| Danger III | 1.48 | 1.28 | 1.07 | 1.16 | 3 | 3 wins |
+| Danger IV | 1.70 | 1.45 | 1.10 | 1.22 | 4 | 5 wins |
+| Danger V | 2.00 | 1.65 | 1.14 | 1.30 | 6 | 8 wins |
 
-The Danger damage ladder is deliberately smooth. The old table jumped from Normal 0.85 straight to Danger I 1.10, a 29% damage spike plus more HP; the new 0.70→0.82 step is a similar relative jump while leaving room for five tiers.
+The Danger damage ladder is deliberately smooth. Normal is no longer a free tutorial: Danger I adds 11% damage over Normal, and Danger V adds 83%, alongside 12–100% more enemy HP.
 
 ### Waves
 
@@ -86,32 +89,27 @@ Shooter mixes were thinned so most waves have one shooter archetype, not two at 
   - takes available level-up cards and buys affordable utility/support offers.
 - A run counts as a win only if the wave-20 boss is defeated. Surviving the 240 s boss cap without killing it is a loss.
 
-### Post-retune fixed-seed sample
+### Post-hardening fixed-seed sample
 
-Seeds are explicitly recorded so this table can be reproduced with `Game.simulateOne(index, seed)`; the seed is also returned in each result.
+Seeds are explicitly recorded so this table can be reproduced with `Game.simulateOne(index, seed)`; the seed is also returned in each result. Each seed was run on a freshly loaded page, because repeated simulations in one page can inherit transient world state.
 
-| Character | Seed | Result | Level | Kills | Damage |
-|---|---:|---:|---:|---:|---:|
-| Clank | 101 | **Win, wave 20** | 38 | 2,564 | 1,278,760 |
-| Scythe | 202 | **Win, wave 20** | 34 | 2,647 | 1,376,910 |
-| Zip | 303 | **Win, wave 20** | 36 | 2,524 | 1,198,856 |
-| Orb | 404 | **Win, wave 20** | 35 | 1,792 | 767,974 |
-| Lumen | 505 | **Win, wave 20** | 38 | 2,660 | 1,252,090 |
-| Sting | 606 | **Win, wave 20** | 31 | 2,097 | 982,369 |
-| Clank | 707 | **Win, wave 20** | 37 | 2,773 | 1,287,616 |
-| Scythe | 808 | **Win, wave 20** | 36 | 2,589 | 1,250,983 |
-| Zip | 909 | **Win, wave 20** | 30 | 2,173 | 899,173 |
-| Orb | 1010 | **Win, wave 20** | 33 | 1,963 | 884,010 |
+| Character | Seed | Result | Level | Kills | Damage | Final HP |
+|---|---:|---:|---:|---:|---:|---:|
+| Clank | 101 | **Win, wave 20** | 42 | 2,902 | 1,506,344 | 155 |
+| Scythe | 202 | Lost, wave 9 | 12 | 368 | 38,180 | 0 |
+| Zip | 303 | Lost, wave 9 | 11 | 355 | 28,103 | 0 |
+| Orb | 404 | Lost, wave 6 | 4 | 50 | 2,951 | 0 |
+| Lumen | 505 | **Win, wave 20** | 42 | 2,725 | 1,605,118 | 121 |
 
-**10 wins / 10 runs.** This is a fixed-seed spot sample, not a statistically robust win rate. Normal is now deliberately forgiving; the Danger tiers are where a player goes for pressure. The bot reaches late waves with every base character, and the glass-cannon Sting now survives its wave-14 check.
+**2 wins / 5 runs.** This is a fixed-seed spot sample, not a statistically robust win rate. The two wins spend their whole buffer: Clank finishes at 155/155 with Blood Scent, Singularity and Apex Predator; Lumen finishes at 121/121 with Wasp Salvo, Hive Matriarch and Solar Flare. The three losses happen on waves 6–9; those builds never mature. Normal is no longer the onboarding curve; Danger I–V are for players who want more. The bot buys any affordable relic, so this sample deliberately includes the cost of spending shop slots and crumbs on abilities.
 
 ### Relic abilities
 
 Relic abilities are deliberately outside the item rarity roll. Each shop card independently has a **2.8% + 0.12% per wave** chance to be a relic offer (4.0% at wave 10, 5.2% at wave 20, capped at 6.5%), plus **0.035% per point of Luck**; when the roll succeeds, the ability rarity weights are **80% Epic / 15% Legendary / 5% Mythic** before Luck shifts them. A run holds one ability per rarity, so it can hold at most three, and an owned rarity is removed from the pool.
 
-In a deterministic 1,000-shop sample at wave 10, 0 Luck produced a relic in **16.4%** of shops (134 Epic / 23 Legendary / 7 Mythic offers), close to the 15.0% expected from four 4% cards. At 100 Luck it was **23.2%**, with 42 Mythic offers. Wave-10 prices were **116–126** crumbs for Epic, **178–194** for Legendary and **260–278** for Mythic.
+In the original six-pool deterministic 1,000-shop sample at wave 10, 0 Luck produced a relic in **16.4%** of shops (134 Epic / 23 Legendary / 7 Mythic offers), close to the 15.0% expected from four 4% cards; at 100 Luck it was **23.2%**, with 42 Mythic offers. The offer rate is independent of the ability pool, but those price ranges predate the 26-pool price cut. Current wave-10 prices are roughly **84–96** crumbs for Epic, **134–148** for Legendary and **196–212** for Mythic.
 
-Ability damage uses `base + wave × per-wave`, scaled by 40% of Damage% and 20% of Elemental%. Cooldowns are 7–12 s; Hive Sovereign's two turrets last the whole wave. The six abilities are intentionally strong for their price because the slots and offer rate are the limiting resource, not the purchase cost.
+Ability damage uses `base + wave × per-wave`, scaled by 40% of Damage% and 20% of Elemental%. Cooldowns are 6–15 s; summons and Hive Sovereign turrets last the whole wave. The 26 abilities (12 Epic, 8 Legendary, 6 Mythic) are intentionally strong for their price because the slots and offer rate are the limiting resource, not the purchase cost. Each rarity pool contains active nukes, sustained area effects, defensive passives and support casts; a run still holds at most one of each rarity.
 
 ### Boss verification
 
@@ -124,19 +122,19 @@ Ability damage uses `base + wave × per-wave`, scaled by 40% of Damage% and 20% 
 
 ## Tuning decisions and rationale
 
-1. **Normal enemy damage ×0.70.** Contact damage was the main cause of early deaths. Normal is the teaching difficulty; Danger I now starts at 0.82 rather than 1.10.
-2. **Between-wave recovery of 25% max HP.** The previous game had no reliable recovery between waves and the bot entered wave 3 chipped, then died on wave 5. Dewdrops alone were too random. The first retune used 20%; the fixed-seed sample still lost two runs on wave 8, and raising it to 25% (minimum 5) fixed both without touching enemy counts. Recovery is shown in the shop header (`+N HP RECOVERED`).
+1. **Normal enemy damage ×0.90 (was 0.70).** Contact damage was too weak to punish standing still. Normal now sits close to Danger I; the rest of the Danger ladder was raised to match, so the tiers remain distinct.
+2. **Between-wave recovery cut to 4% max HP (minimum 2).** The old 25% recovery erased most mistakes as soon as a wave ended. Four percent keeps early runs from being unrecoverable while making late-wave chip damage meaningful. The shop header still shows the exact `+N HP RECOVERED`. Regen is capped at 1.2 HP/s and life-steal healing at 2 HP/s, so sustained healing cannot refill a bar between enemy packs.
 3. **Spawn budgets cut roughly 40% across the board.** Wave 1 went from 2.0–2.8/s to 1.05–1.35/s; wave 18 from 5.8–8.0/s to 3.0–3.9/s. The late-wave taper prevents peak density at the clear line.
 4. **Concurrency and projectile ceilings.** The enemy cap (90) and enemy-shot cap (60) stop a slow clear or a shooter pack from becoming an unreadable wall. They are safety valves; normal waves sit well below them.
 5. **Fewer stacking spawners.** Grubs split into 2, Termite Nests produce half as often, Fecund elites split into 2, and Aphid healing is weaker. These were hidden density multipliers on top of the budget.
 6. **Shooter patterns reduced.** Hornet ring 8→4, Stinkbug spread 3→2, slower cooldowns and bullets, one shooter archetype in most mixes. Boss volleys were trimmed on the same principle.
-7. **Enemy HP and damage scaling lowered.** HP exponent/linear terms are 0.14/0.012 (was 0.17/0.016); boss HP scaling 0.15 (was 0.18); contact damage 0.045 (was 0.055). This raises kill speed and shortens the time a crowd can accumulate.
-8. **Base survival raised.** All characters start with 4 pips per shell (Moltra 5), player i-frames are 0.7 s, and Revive remains a rare item effect. This makes the Molt twist readable instead of a one-hit KO.
+7. **Enemy damage scaling raised.** Contact damage scales `1 + 0.06(w−1)` (was `0.045`), and enemy projectiles scale `1 + 0.055(w−1)` (was `0.04`). Enemy HP scaling stays at 0.14/0.012 so fights do not become sponges; the pressure comes from taking real damage.
+8. **Shells absorb 75%, not 100%.** Every shell-absorbed hit lets 25% chip through. Base pips are 3 (was 4), capped at 6, and shell i-frames are 0.5 s (normal hits 0.6 s). Shells still prevent burst deaths and drive the Molt, but they no longer make health irrelevant.
 9. **Starters made reliable.** Clank now defaults to Thumbtack Gun (10 damage, 0.38 s); Thorn Lance is 14 damage at 0.72 s; Mandible Cleaver is 18 at 0.95 s; Frost Dew Orb is 13 at 0.85 s with pierce and a stronger slow. Lumen previously stalled around wave 6 because its starter killed too slowly.
 10. **XP and economy nudged up.** Kills give 0.7 XP (was 0.5), crumbs give 0.5× (was 0.45×), and runs start with 18 crumbs. Fewer enemies would otherwise have reduced level frequency.
 11. **Range and negative armour now tell the truth.** Range extends melee reach, and Scythe/Sting's negative armour actually increases damage taken. Both were previously no-op drawbacks.
 12. **Boss fights shortened.** Lower boss HP scaling and trimmed volleys keep the three phases and telegraphs without turning the fight into a 60-second bullet sponge.
-13. **Danger tiers smoothed.** The five Danger tiers add 12–38% damage and 12–100% HP rather than jumping straight to 10–60% over an already punitive Normal.
+13. **Danger tiers raised with Normal.** The five Danger tiers add 11–83% damage over Normal and 12–100% HP. The ladder is 0.90 / 1.00 / 1.12 / 1.28 / 1.45 / 1.65, so Normal → Danger I is a real step without a cliff.
 14. **Projectile batching and sprite caches.** Purely performance; the stress path still supports 320 enemies and 1,500 projectiles even though normal play caps live enemies at 90.
 15. **Wave 14 pressure trimmed.** The Bloodline wave lost 6% of its spawn budget and its elite rate fell from 6% to 4% (12% total with the modifier, down from 14%). This is the wave that killed the remaining glass-cannon sample run; the pre-fix measurement was 70 max enemies / 48.5 average and 48 max shots.
 
@@ -160,8 +158,8 @@ The frame budget is 16.7 ms. These numbers leave substantial headroom on this ma
 
 ## Known limitations
 
-1. **Spot sample, not a win rate.** Ten fixed-seed runs covering all six base characters. It catches gross imbalance and boss stalls, not a statistically robust Normal win rate.
-2. **Bot ≠ player.** The bot does not plan around set bonuses or use manual aim, and handles melee positioning worse than a human. A human run is still the best judge of feel.
+1. **Spot sample, not a win rate.** Five fixed-seed runs covering five base characters. It catches gross imbalance and boss stalls, not a statistically robust Normal win rate.
+2. **Bot ≠ player.** The bot does not plan around set bonuses or use manual aim, and handles melee positioning worse than a human. A human run is still the best judge of feel. The bot’s 2/5 result is a warning that Normal now demands attention, not proof that every human will lose.
 3. **Hidden preview tab.** The local preview freezes `requestAnimationFrame` when hidden, so real-time feel, audio and 60 FPS in a visible tab were not human-verified. Simulation stepping and direct draws were used instead.
 4. **Gamepad hardware** was not available; gamepad bindings were code-reviewed but not physically tested.
-5. **Normal is intentionally forgiving.** Players who want the old pressure should use Danger I–V; the Normal curve is the onboarding curve.
+5. **Normal is now hard.** Players who want a gentler run should use the Relaxed game-speed preset, not a lower difficulty; Danger I–V are for players who want even more pressure.

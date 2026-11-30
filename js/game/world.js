@@ -101,6 +101,7 @@ class World {
 
     this.buildWeaponRuntime();
     this.abilityRuntime = [];
+    this.lifestealBudget = 0;
     this.setupAbilities();
   }
 
@@ -166,6 +167,10 @@ class World {
     this.localStats.time += dt;
     this.player.px = this.player.x;
     this.player.py = this.player.y;
+
+    // Lifesteal has a per-second ceiling; otherwise a high-DPS build turns
+    // every hit into a full heal and health stops mattering.
+    this.lifestealBudget = 2.0 * dt;
 
     // Rebuild spatial hash.
     this.grid.clear();
@@ -452,10 +457,19 @@ class World {
 
   castAbility(def) {
     if (!def) return;
-    if (def.effect === 'stormcall') this.castStormcall(def);
+    if (def.effect === 'stormcall' || def.effect === 'chain') this.castStormcall(def);
     else if (def.effect === 'singularity') this.castSingularity(def);
     else if (def.effect === 'eclipse') this.castEclipse(def);
     else if (def.effect === 'devour') this.castWorldeater(def);
+    else if (def.effect === 'nova') this.castNova(def);
+    else if (def.effect === 'meteor') this.castMeteor(def);
+    else if (def.effect === 'mire') this.castMire(def);
+    else if (def.effect === 'volley') this.castVolley(def);
+    else if (def.effect === 'mend') this.castMend(def);
+    else if (def.effect === 'execute') this.castExecute(def);
+    else if (def.effect === 'feast') this.castFeast(def);
+    else if (def.effect === 'summon') this.castSummon(def);
+    else if (def.effect === 'pull') this.castPull(def);
   }
 
   castStormcall(def) {
@@ -471,9 +485,9 @@ class World {
       const tx = target.x, ty = target.y;
       this.addFx('chain', fromX, fromY, { x2: tx, y2: ty, color: def.color, life: 0.18, width: 5 });
       this.addParticles(tx, ty, 7, def.color, 130, 7, 0.35, 'spark');
-      target.slowPct = Math.max(target.slowPct || 0, 0.45);
-      target.slowTime = Math.max(target.slowTime || 0, 1.2);
-      this.damageEnemy(target, dmg, { color: def.color, source: 'stormcall', knock: 70, noCrit: true });
+      target.slowPct = Math.max(target.slowPct || 0, def.slow != null ? def.slow : 0.45);
+      target.slowTime = Math.max(target.slowTime || 0, def.slowTime || 1.2);
+      this.damageEnemy(target, dmg, { color: def.color, source: def.id, knock: 70, noCrit: true });
       fromX = tx; fromY = ty;
     }
     this.addFx('ring', p.x, p.y, { radius: 42, color: def.color, life: 0.25, width: 4 });
@@ -562,6 +576,199 @@ class World {
     this.addFx('ring', p.x, p.y, { radius: 150, color: def.color, life: 0.4, width: 7 });
     Gfx.addTrauma(0.3);
     if (!this.headless) Audio.sfx('killBig', { vol: 0.65, pitch: 1.2 });
+  }
+
+  castNova(def) {
+    const p = this.player;
+    const dmg = this.abilityPower(def);
+    const radius = def.radius || 360;
+    let hits = 0;
+    this.grid.query(p.x, p.y, radius, (e) => {
+      if (!e.alive) return;
+      if (def.slow) {
+        e.slowPct = Math.max(e.slowPct || 0, def.slow);
+        e.slowTime = Math.max(e.slowTime || 0, def.slowTime || 2);
+      }
+      if (this.damageEnemy(e, dmg, { color: def.color, source: def.id, knock: def.knock || 0, noCrit: true }) > 0) hits++;
+    });
+    this.addFx('explosion', p.x, p.y, { radius, color: def.color, life: 0.45, width: 10 });
+    this.addFx('ring', p.x, p.y, { radius: Math.min(radius, 220), color: PAL.cream, life: 0.28, width: 4 });
+    this.addParticles(p.x, p.y, 22, def.color, 240, 10, 0.5, 'spark');
+    if (hits) this.addText(p.x, p.y - 64, Math.round(dmg) + ' NOVA', def.color, 22, false);
+    Gfx.addTrauma(0.25);
+    if (!this.headless) Audio.sfx('explode', { vol: 0.55, pitch: 1.1 });
+  }
+
+  castMeteor(def) {
+    const p = this.player;
+    const candidates = [];
+    this.grid.query(p.x, p.y, Math.max(620, (def.radius || 180) * 3), (e) => { if (e.alive) candidates.push(e); });
+    candidates.sort((a, b) => U.dist2(p.x, p.y, a.x, a.y) - U.dist2(p.x, p.y, b.x, b.y));
+    const count = Math.min(def.targets || 3, candidates.length);
+    const dmg = this.abilityPower(def);
+    for (let i = 0; i < count; i++) {
+      const target = candidates[i];
+      if (!target || !target.alive) continue;
+      const tx = target.x, ty = target.y;
+      const radius = def.radius || 180;
+      this.grid.query(tx, ty, radius, (e) => {
+        if (e.alive) this.damageEnemy(e, dmg, { color: def.color, source: def.id, knock: 100, noCrit: true });
+      });
+      if (def.cloudDps) {
+        this.spawnCloud(tx, ty, radius * 0.8, def.cloudTime || 3,
+          def.cloudDps + (def.cloudWaveDps || 0) * this.wave, def.color, true, def.cloudSlow || 0);
+      }
+      this.addFx('explosion', tx, ty, { radius, color: def.color, life: 0.4, width: 8 });
+      this.addParticles(tx, ty, 16, def.color, 220, 9, 0.45, 'spark');
+    }
+    if (count) {
+      Gfx.addTrauma(0.3);
+      if (!this.headless) Audio.sfx('explode', { vol: 0.6, pitch: 0.85 });
+    }
+  }
+
+  castMire(def) {
+    const p = this.player;
+    const candidates = [];
+    this.grid.query(p.x, p.y, def.radius || 620, (e) => { if (e.alive) candidates.push(e); });
+    candidates.sort((a, b) => U.dist2(p.x, p.y, a.x, a.y) - U.dist2(p.x, p.y, b.x, b.y));
+    const count = Math.min(def.targets || 3, candidates.length);
+    for (let i = 0; i < count; i++) {
+      const e = candidates[i];
+      if (!e || !e.alive) continue;
+      this.spawnCloud(e.x, e.y, def.cloudRadius || 90, def.cloudLife || 4,
+        def.cloudDps + (def.cloudWaveDps || 0) * this.wave, def.color, true, def.cloudSlow || 0);
+      this.addFx('ring', e.x, e.y, { radius: def.cloudRadius || 90, color: def.color, life: 0.32, width: 4 });
+      this.addParticles(e.x, e.y, 8, def.color, 100, 6, 0.4, 'circle');
+    }
+    if (count && !this.headless) Audio.sfx('magic', { vol: 0.45, pitch: 0.85 });
+  }
+
+  castVolley(def) {
+    const p = this.player;
+    const dmg = this.abilityPower(def);
+    const count = def.count || 8;
+    const crit = { chance: this.stats.crit, mul: 2 + this.stats.critMult };
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * U.TAU + 0.15;
+      this.spawnProjectile(p.x, p.y, angle, 680, dmg, {
+        def, color: def.color, life: 0.8, size: 6, pierce: def.pierce || 0, crit,
+      });
+    }
+    this.addFx('ring', p.x, p.y, { radius: 60, color: def.color, life: 0.25, width: 4 });
+    this.addParticles(p.x, p.y, 12, def.color, 140, 7, 0.3, 'spark');
+    if (!this.headless) Audio.sfx('shot', { vol: 0.55, pitch: 1.25 });
+  }
+
+  castMend(def) {
+    const p = this.player;
+    const heal = Math.max(2, Math.round(p.maxHp * (def.healPct || 0.12)));
+    const before = p.hp;
+    p.hp = Math.min(p.maxHp, p.hp + heal);
+    if (p.shells.length < p.shellMax) {
+      // Prefer restoring a missing layer; a full ring gets a pip refill.
+      p.shells.push(Math.min(p.pips, def.pips || 1));
+    } else if (p.shells.length > 0) {
+      const i = p.shells.length - 1;
+      p.shells[i] = Math.min(p.pips, p.shells[i] + (def.pips || 1));
+    }
+    this.addText(p.x, p.y - 48, '+' + Math.round(p.hp - before), PAL.dew, 24, false);
+    this.addFx('ring', p.x, p.y, { radius: 110, color: def.color, life: 0.4, width: 6 });
+    this.addParticles(p.x, p.y, 20, def.color, 150, 8, 0.5, 'spark');
+    if (!this.headless) Audio.sfx('heal', { vol: 0.7 });
+  }
+
+  castExecute(def) {
+    const p = this.player;
+    const dmg = this.abilityPower(def);
+    const radius = def.radius || 450;
+    const threshold = def.executeBelow || 0.3;
+    let killed = 0;
+    this.grid.query(p.x, p.y, radius, (e) => {
+      if (!e.alive) return;
+      if (!e.boss && e.hp <= e.maxHp * threshold && (e.invuln || 0) <= 0) {
+        this.addText(e.x, e.y - 28, 'MARKED', def.color, 18, false);
+        this.killEnemy(e, { source: def.id });
+        killed++;
+      } else {
+        this.damageEnemy(e, dmg, { color: def.color, source: def.id, knock: 150, noCrit: true });
+      }
+    });
+    this.addFx('explosion', p.x, p.y, { radius, color: def.color, life: 0.4, width: 7 });
+    if (killed) this.addText(p.x, p.y - 64, killed + ' EXECUTED', def.color, 22, false);
+    if (!this.headless) Audio.sfx('crit', { vol: 0.55, pitch: 0.85 });
+  }
+
+  castFeast(def) {
+    const p = this.player;
+    const dmg = this.abilityPower(def);
+    const radius = def.radius || 480;
+    let hits = 0;
+    this.grid.query(p.x, p.y, radius, (e) => {
+      if (!e.alive) return;
+      if (this.damageEnemy(e, dmg, { color: def.color, source: def.id, knock: 80, noCrit: true }) > 0) hits++;
+    });
+    const heal = p.maxHp * Math.min(def.healCap || 0.2, (def.healPerHit || 0.02) * hits);
+    if (heal > 0) {
+      p.hp = Math.min(p.maxHp, p.hp + heal);
+      this.addText(p.x, p.y - 54, '+' + Math.round(heal), PAL.dew, 24, false);
+    }
+    this.addFx('ring', p.x, p.y, { radius, color: def.color, life: 0.45, width: 9 });
+    this.addParticles(p.x, p.y, 26, def.color, 220, 9, 0.55, 'shard');
+    Gfx.addTrauma(0.22);
+    if (!this.headless) Audio.sfx('killBig', { vol: 0.5, pitch: 1.3 });
+  }
+
+  castSummon(def) {
+    const p = this.player;
+    const count = def.count || 3;
+    const dmg = this.abilityPower(def);
+    let spawned = 0;
+    for (let i = 0; i < count; i++) {
+      const t = this.pools.turret.spawn();
+      if (!t) break;
+      spawned++;
+      const a = (i / count) * U.TAU;
+      t.alive = true;
+      t.x = U.clamp(p.x + Math.cos(a) * 76, 40, this.arenaW - 40);
+      t.y = U.clamp(p.y + Math.sin(a) * 76, 40, this.arenaH - 40);
+      t.px = t.x; t.py = t.y;
+      t.life = 9999; t.maxLife = 9999;
+      t.fireCd = 0.46; t.cd = 0.15 + i * 0.12;
+      t.dmg = dmg; t.range = def.turretRange || 540; t.angle = 0;
+      t.color = def.color; t.flash = 0; t.fromWeapon = def.id;
+      t.critChance = this.stats.crit; t.critMul = 2 + this.stats.critMult;
+      this.addParticles(t.x, t.y, 8, def.color, 100, 6, 0.4, 'spark');
+    }
+    this.addFx('ring', p.x, p.y, { radius: 110, color: def.color, life: 0.35, width: 5 });
+    if (spawned < count) this.addText(p.x, p.y - 58, 'SENTRIES FULL', def.color, 16, false);
+    if (!this.headless) Audio.sfx('support', { vol: 0.55, pitch: 1.25 });
+  }
+
+  castPull(def) {
+    const p = this.player;
+    const dmg = this.abilityPower(def);
+    const radius = def.radius || 600;
+    const pull = def.pull || 0.5;
+    const targets = [];
+    this.grid.query(p.x, p.y, radius, (e) => { if (e.alive) targets.push(e); });
+    for (let i = 0; i < targets.length; i++) {
+      const e = targets[i];
+      if (!e.alive) continue;
+      if (!e.boss) {
+        e.x += (p.x - e.x) * pull;
+        e.y += (p.y - e.y) * pull;
+      }
+      if (def.slow) {
+        e.slowPct = Math.max(e.slowPct || 0, def.slow);
+        e.slowTime = Math.max(e.slowTime || 0, def.slowTime || 2);
+      }
+      this.damageEnemy(e, dmg, { color: def.color, source: def.id, knock: 0, noCrit: true });
+    }
+    this.addFx('explosion', p.x, p.y, { radius, color: def.color, life: 0.4, width: 8 });
+    this.addParticles(p.x, p.y, 24, def.color, 260, 10, 0.5, 'spark');
+    Gfx.addTrauma(0.3);
+    if (!this.headless) Audio.sfx('explode', { vol: 0.55, pitch: 0.75 });
   }
 
   spawnHiveTurrets() {
@@ -1027,7 +1234,7 @@ class World {
     e.accent = data.accent;
     e.speed = data.speed * d.speed * (this.waveMod && this.waveMod.speedMul ? this.waveMod.speedMul : 1);
     e.r = data.r;
-    e.dmg = data.dmg * (1 + 0.045 * (wave - 1)) * d.dmg;
+    e.dmg = data.dmg * (1 + 0.06 * (wave - 1)) * d.dmg;
     e.baseDmg = e.dmg;
     e.maxHp = hp;
     e.hp = hp;
@@ -1307,7 +1514,7 @@ class World {
     e.shootCd -= dt;
     if (e.shootCd <= 0 && dist < (cfg.range || 620)) {
       e.shootCd = (cfg.cd || 2) * (0.9 + this.rngSim.next() * 0.2);
-      const dmg = (cfg.dmg || 6) * (1 + 0.04 * (this.wave - 1)) * this.difficulty.dmg;
+      const dmg = (cfg.dmg || 6) * (1 + 0.055 * (this.wave - 1)) * this.difficulty.dmg;
       const spd = cfg.speed || 250;
       const pattern = cfg.pattern || 'single';
       const count = cfg.count || 1;
@@ -1594,8 +1801,13 @@ class World {
     if (opts.source && WEAPON_BY_ID[opts.source]) {
       this.localStats.weaponDamage[opts.source] = (this.localStats.weaponDamage[opts.source] || 0) + final;
     }
-    if (this.stats.lifesteal > 0 && final > 0) {
-      this.player.hp = Math.min(this.player.maxHp, this.player.hp + final * this.stats.lifesteal);
+    if (this.stats.lifesteal > 0 && final > 0 && this.lifestealBudget > 0) {
+      const heal = Math.min(final * this.stats.lifesteal, this.lifestealBudget);
+      const before = this.player.hp;
+      this.player.hp = Math.min(this.player.maxHp, this.player.hp + heal);
+      // Only spend the allowance on health actually restored; a full-health
+      // hit must not consume the next hit's healing budget.
+      this.lifestealBudget -= Math.max(0, this.player.hp - before);
     }
     if (opts.knock && !e.boss) {
       const a = opts.angle !== undefined ? opts.angle : Math.atan2(e.y - this.player.y, e.x - this.player.x);
@@ -1840,7 +2052,7 @@ class World {
     let dmg = amount;
     if (p.soft > 0) dmg *= 1.2;
     const armor = this.stats.armor;
-    if (armor >= 0) dmg *= 1 - Math.min(0.7, armor / (armor + 55));
+    if (armor >= 0) dmg *= 1 - Math.min(0.7, armor / (armor + 75));
     // Negative armour hurts, but on a bounded linear curve: at the −40 floor
     // it adds about 73% damage taken instead of multiplying it by 3.7.
     else dmg *= 1 + Math.min(0.8, -armor / 55);
@@ -1848,17 +2060,22 @@ class World {
     this.noHitWave = false;
     this.run.noHitWave = false;
 
-    // Shell layers absorb whole hits; hazards bypass them.
+    // Shell layers absorb the hit, but a quarter of the impact cracks through.
+    // Without this, a high-layer build could ignore every enemy damage source.
     if (!bypassShell && p.shells.length > 0) {
       const idx = p.shells.length - 1;
+      const chip = Math.max(1, dmg * 0.25);
       p.shells[idx]--;
-      p.invuln = 0.6;
+      p.hp -= chip;
+      this.localStats.damageTaken = (this.localStats.damageTaken || 0) + chip;
+      p.invuln = 0.5;
       p.flash = 0.12;
       p.hurtTimer = 0.35;
       this.addParticles(p.x, p.y, 8, PAL.heroLt, 130, 7, 0.35, 'shard');
       this.addText(p.x, p.y - 46, 'SHELL', PAL.heroLt, 18, false);
       Gfx.addTrauma(0.14);
       if (!this.headless) Audio.sfx('shield', { vol: 0.55 });
+      if (p.hp <= 0) { this.playerDown(); return; }
       if (p.shells[idx] <= 0) this.breakShell(idx);
       return;
     }
@@ -1866,7 +2083,7 @@ class World {
     p.hp -= dmg;
     p.flash = 0.18;
     p.hurtTimer = 0.5;
-    p.invuln = 0.7;
+    p.invuln = 0.6;
     this.localStats.damageTaken = (this.localStats.damageTaken || 0) + dmg;
     // Leeching elites heal themselves from the damage they deal.
     if (source && source.alive && source.eliteMod && source.eliteMod.id === 'vampiric') {
@@ -1877,7 +2094,6 @@ class World {
     this.addParticles(p.x, p.y, 10, PAL.danger, 160, 8, 0.4, 'shard');
     Gfx.addTrauma(0.32);
     this.hitStopTimer = Math.max(this.hitStopTimer, 0.02);
-    this.playerHurtPulse = 0.5;
     if (!this.headless) Audio.sfx('hurt', { vol: 0.85, pitch: 0.9 });
     if (p.hp <= 0) this.playerDown();
   }
@@ -1920,6 +2136,11 @@ class World {
   playerDown() {
     const p = this.player;
     const sp = this.stats.specials;
+    // A lethal chip hit skips the normal breakShell path. Remove exhausted
+    // pips so a revive cannot absorb a hit with a zero-pip layer.
+    for (let i = p.shells.length - 1; i >= 0; i--) {
+      if (p.shells[i] <= 0) p.shells.splice(i, 1);
+    }
     if (!p.reviveUsed && sp.revive) {
       p.reviveUsed = true;
       p.hp = p.maxHp * 0.4;
@@ -2664,7 +2885,7 @@ class World {
     this.run.noHitWave = this.noHitWaveDone !== false;
     // Recover a slice of max HP between waves. Without this, chip damage from
     // eight waves of contact and stray shots compounds into an unavoidable death.
-    const heal = Math.max(5, Math.round(this.player.maxHp * 0.25));
+    const heal = Math.max(2, Math.round(this.player.maxHp * 0.04));
     const before = this.player.hp;
     this.player.hp = Math.min(this.player.maxHp, this.player.hp + heal);
     this.run.hp = this.player.hp;

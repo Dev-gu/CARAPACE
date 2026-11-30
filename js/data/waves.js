@@ -55,17 +55,17 @@ function endlessWave(n) {
 /* Difficulty tiers. `hp`, `dmg`, `speed` multiply enemy stats; `crumbs` and
    `luck` shift the economy. Danger tiers unlock with total wins. */
 const DIFFICULTIES = [
-  { id: 'normal', name: 'Normal', tier: 0, hp: 1, dmg: 0.7, speed: 1, crumbs: 1, luck: 0, color: '#8fd08c', unlockWins: 0,
-    desc: 'The intended first run. Learn the molt, build the bug, reach wave 20.' },
-  { id: 'danger1', name: 'Danger I', tier: 1, hp: 1.12, dmg: 0.82, speed: 1.02, crumbs: 1.05, luck: 1, color: '#c9d36a', unlockWins: 1,
+  { id: 'normal', name: 'Normal', tier: 0, hp: 1, dmg: 0.9, speed: 1, crumbs: 1, luck: 0, color: '#8fd08c', unlockWins: 0,
+    desc: 'A hard first run. Learn the molt, build the bug, survive wave 20.' },
+  { id: 'danger1', name: 'Danger I', tier: 1, hp: 1.12, dmg: 1.0, speed: 1.02, crumbs: 1.05, luck: 1, color: '#c9d36a', unlockWins: 1,
     desc: 'Enemies are tougher. The hoard pays slightly better.' },
-  { id: 'danger2', name: 'Danger II', tier: 2, hp: 1.28, dmg: 0.94, speed: 1.04, crumbs: 1.1, luck: 2, color: '#f6c453', unlockWins: 2,
+  { id: 'danger2', name: 'Danger II', tier: 2, hp: 1.28, dmg: 1.12, speed: 1.04, crumbs: 1.1, luck: 2, color: '#f6c453', unlockWins: 2,
     desc: 'Elites are more common and the swarm is meaner.' },
-  { id: 'danger3', name: 'Danger III', tier: 3, hp: 1.48, dmg: 1.06, speed: 1.07, crumbs: 1.16, luck: 3, color: '#ff9a4d', unlockWins: 3,
+  { id: 'danger3', name: 'Danger III', tier: 3, hp: 1.48, dmg: 1.28, speed: 1.07, crumbs: 1.16, luck: 3, color: '#ff9a4d', unlockWins: 3,
     desc: 'Bad builds die on wave 6. Good builds sweat.' },
-  { id: 'danger4', name: 'Danger IV', tier: 4, hp: 1.7, dmg: 1.2, speed: 1.1, crumbs: 1.22, luck: 4, color: '#ff6b6b', unlockWins: 5,
+  { id: 'danger4', name: 'Danger IV', tier: 4, hp: 1.7, dmg: 1.45, speed: 1.1, crumbs: 1.22, luck: 4, color: '#ff6b6b', unlockWins: 5,
     desc: 'Every wave is a knife edge.' },
-  { id: 'danger5', name: 'Danger V', tier: 5, hp: 2.0, dmg: 1.38, speed: 1.14, crumbs: 1.3, luck: 6, color: '#c58cff', unlockWins: 8,
+  { id: 'danger5', name: 'Danger V', tier: 5, hp: 2.0, dmg: 1.65, speed: 1.14, crumbs: 1.3, luck: 6, color: '#c58cff', unlockWins: 8,
     desc: 'For bugs who have already won everything else.' },
 ];
 

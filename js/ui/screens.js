@@ -675,7 +675,8 @@ const Screens = {
       'Damage = weapon base × (1 + Damage% + matching class% + set bonus). All sources add together before speed and crit.',
       'Attack Speed divides cooldown: +100% means twice as many attacks. Crit Chance is capped at 90%.',
       'Positive Armour reduces damage (cap 70%); negative Armour adds damage taken, up to +73% at the −40 floor. Dodge is rolled first.',
-      'Your shell layers absorb whole hits. When a layer breaks, MOLT bursts and leaves you SOFT for 2.5s (+25% speed, +20% damage taken).',
+      'Regen is capped at 1.2 HP/s; life-steal healing is capped at 2 HP/s. Shell pips are capped at 6.',
+      'Your shell layers absorb hits, but 25% of the impact chips through. When a layer breaks, MOLT bursts and leaves you SOFT for 2.5s (+25% speed, +20% damage taken).',
       'Kills fill Ecdysis. At 100% one shell layer regrows. HP recovery happens after every wave.',
     ];
     for (let i = 0; i < rules.length; i++) {

@@ -1,0 +1,176 @@
+/* CARAPACE — playable bugs.
+   Base stats are intentionally flat; identity comes from the bonus/drawback
+   list and `special` flags the simulation understands. */
+'use strict';
+
+const BASE_CHARACTER = {
+  hp: 60, regen: 0, speedPct: 0, armor: 0, dodge: 0, crit: 0.05,
+  critMult: 0, luck: 0, harvest: 0, pickup: 0, shells: 1, pips: 4,
+  dashCd: 2.4, dashDist: 220, ecdysis: 0, meleePct: 0, rangedPct: 0, elemPct: 0,
+  atkSpeed: 0, dmgPct: 0, lifesteal: 0, range: 0, xpGain: 0,
+};
+
+const CHARACTERS = [
+  {
+    id: 'clank', name: 'Clank', species: 'Stag Beetle', tagline: 'Reliable. Heavy. Polite.',
+    hp: 62, dmgPct: 0.08, armor: 2, crit: 0.05, shells: 1, pips: 4,
+    bonuses: ['+8% Damage', '+2 Armour', 'No drawbacks'],
+    drawbacks: [],
+    special: {},
+    startWeapons: ['thumbtack_gun', 'thorn_lance', 'mandible_cleaver'],
+    unlock: null,
+    look: { shape: 'beetle', body: '#b8613b', accent: '#ffd76a', horn: true, wing: false, eyes: 1 },
+    bio: 'The last beetle still guarding the crumb hoard. Has a helmet made of a bottle cap and a plan that is mostly "hit them first".',
+    winLine: 'The hoard is safe. Clank sits down. The helmet stays on.',
+  },
+  {
+    id: 'scythe', name: 'Scythe', species: 'Praying Mantis', tagline: 'Two blades. No patience.',
+    hp: 56, meleePct: 0.4, atkSpeed: 0.12, speedPct: 0.06, armor: -2,
+    bonuses: ['+40% Melee Damage', '+12% Attack Speed', '+6% Move Speed'],
+    drawbacks: ['−2 Armour'],
+    special: {},
+    startWeapons: ['mandible_cleaver', 'nettle_whip', 'tack_hammer'],
+    unlock: null,
+    look: { shape: 'mantis', body: '#6fbf73', accent: '#c9f0a2', horn: false, wing: false, eyes: 1.1 },
+    bio: 'Believes every problem can be solved with a sufficiently fast forearm. Has been right so far.',
+    winLine: 'Scythe bows to an empty arena. It is a very good bow.',
+  },
+  {
+    id: 'zip', name: 'Zip', species: 'Housefly', tagline: 'Why hit once when you can hit forty times?',
+    hp: 52, atkSpeed: 0.38, dmgPct: -0.22, speedPct: 0.14, crit: 0.08, pickup: 40,
+    bonuses: ['+38% Attack Speed', '+14% Move Speed', '8% Crit Chance'],
+    drawbacks: ['−22% Damage', '−8 Max HP'],
+    special: {},
+    startWeapons: ['needle_repeater', 'pebble_flinger', 'thumbtack_gun'],
+    unlock: null,
+    look: { shape: 'fly', body: '#8a95a5', accent: '#ff6b6b', horn: false, wing: true, eyes: 1.35 },
+    bio: 'Has never finished a sentence or a thought. Fires so fast the noise becomes a melody.',
+    winLine: 'Zip has already left. It is unclear whether Zip noticed winning.',
+  },
+  {
+    id: 'orb', name: 'Orb', species: 'Pillbug', tagline: 'Roll with the punches. Literally.',
+    hp: 100, regen: 1.6, speedPct: -0.1, armor: 14, shells: 2, pips: 4, dashCd: 2.0, dashDist: 300,
+    bonuses: ['100 Max HP', '+1.6 HP/s', '+14 Armour', '2 starting shells', 'Rolling dash (longer i-frames)'],
+    drawbacks: ['−10% Move Speed'],
+    special: { dashRoll: true },
+    startWeapons: ['bottle_cap_saw', 'shell_ward', 'tack_hammer'],
+    unlock: null,
+    look: { shape: 'pillbug', body: '#7c8fa8', accent: '#d7dfe5', horn: false, wing: false, eyes: 0.9 },
+    bio: 'A tank with legs and a strong opinion about personal space. Rolls away from feelings.',
+    winLine: 'Orb unrolls, checks the hoard, and rolls directly into a nap.',
+  },
+  {
+    id: 'lumen', name: 'Lumen', species: 'Moth', tagline: 'Fortunes favour the easily distracted.',
+    hp: 58, luck: 16, harvest: 1, speedPct: 0.05, xpGain: 0.15, pickup: 60,
+    bonuses: ['+16 Luck', '+15% XP', '+1 Harvest', 'First shop reroll is free'],
+    drawbacks: ['−2 Max HP'],
+    special: { freeReroll: 1 },
+    startWeapons: ['frost_dew_orb', 'boomerang_husk', 'thumbtack_gun'],
+    unlock: null,
+    look: { shape: 'moth', body: '#e6dcc0', accent: '#ffd76a', horn: false, wing: true, eyes: 0.95 },
+    bio: 'Navigates by moon logic. Finds legendary items by accident, then apologises to them.',
+    winLine: 'Lumen is already staring at something shiny. The hoard can wait.',
+  },
+  {
+    id: 'sting', name: 'Sting', species: 'Wasp', tagline: 'One hit is all anyone needs.',
+    hp: 46, dmgPct: 0.42, atkSpeed: 0.16, speedPct: 0.1, crit: 0.1, armor: -4, pickup: -30,
+    bonuses: ['+42% Damage', '+16% Attack Speed', '10% Crit'],
+    drawbacks: ['−4 Armour', '−30 Pickup Range', 'Low HP'],
+    special: {},
+    startWeapons: ['matchstick_rifle', 'splinter_shotgun', 'acid_vial'],
+    unlock: null,
+    look: { shape: 'wasp', body: '#f0c419', accent: '#221d2e', horn: false, wing: true, eyes: 1 },
+    bio: 'Fragile, furious, and absolutely certain that the best defence is a very short fight.',
+    winLine: 'Sting lands, folds up, and declares the day won. Nobody argues.',
+  },
+  {
+    id: 'moltra', name: 'Moltra', species: 'Cicada', tagline: 'Shed often. Apologise never.',
+    hp: 58, shells: 2, pips: 5, ecdysis: 0.45, speedPct: 0.04,
+    bonuses: ['+1 Max Shell', '+1 pip per shell', '+45% Ecdysis', '+4% Speed'],
+    drawbacks: ['−25% Molt Burst damage (smaller bursts, more often)'],
+    special: { burstDmg: -0.25 },
+    startWeapons: ['chitin_splitter', 'shell_ward', 'nettle_whip'],
+    unlock: 'molt50',
+    unlockText: 'Break 50 shell layers',
+    look: { shape: 'cicada', body: '#8a6a4a', accent: '#d8b48a', horn: false, wing: true, eyes: 1 },
+    bio: 'Spent seventeen years underground. Has been making up for it by shedding constantly.',
+    winLine: 'Moltra leaves a full suit of armour behind and walks out lighter.',
+  },
+  {
+    id: 'husk', name: 'Husk', species: 'Silverfish', tagline: 'Hard to hit. Harder to hold.',
+    hp: 52, dodge: 0.2, speedPct: 0.12, armor: -2, dashCd: 1.8,
+    bonuses: ['+20% Dodge', '+12% Move Speed', 'Dash cooldown −25%'],
+    drawbacks: ['−2 Armour'],
+    special: { phaseDash: true },
+    startWeapons: ['pin_pricker', 'needle_repeater', 'bottle_cap_saw'],
+    unlock: 'wave12',
+    unlockText: 'Reach wave 12',
+    look: { shape: 'silverfish', body: '#b9c7d4', accent: '#7fe0c0', horn: false, wing: false, eyes: 0.9 },
+    bio: 'Has been dodging rent, predators and consequences for a very long time.',
+    winLine: 'Husk was never really there. The crumbs are, though.',
+  },
+  {
+    id: 'glow', name: 'Glow', species: 'Firefly', tagline: 'Elemental damage, with atmosphere.',
+    hp: 50, elemPct: 0.35, range: 60, luck: 4,
+    bonuses: ['+35% Elemental Damage', '+60 Weapon Range', '+4 Luck'],
+    drawbacks: ['−10 Max HP'],
+    special: {},
+    startWeapons: ['ember_gland', 'acid_vial', 'sting_bolt'],
+    unlock: 'kills500',
+    unlockText: 'Kill 500 enemies',
+    look: { shape: 'firefly', body: '#d6e36a', accent: '#ffd76a', horn: false, wing: true, eyes: 1, glow: true },
+    bio: 'A gentle light in a wet, dark place. The light is mostly acid.',
+    winLine: 'Glow dims politely, then brightens again. The swarm is gone.',
+  },
+  {
+    id: 'trundle', name: 'Trundle', species: 'Dung Beetle', tagline: 'Slow. Immovable. Enthusiastic.',
+    hp: 86, armor: 10, speedPct: -0.08, harvest: 2, knockMul: 1.5, dashCd: 2.6,
+    bonuses: ['86 Max HP', '+10 Armour', '+2 Harvest', '+50% Knockback'],
+    drawbacks: ['−8% Move Speed'],
+    special: { knockMul: 1.5 },
+    startWeapons: ['tack_hammer', 'web_spinner', 'shell_ward'],
+    unlock: 'win_orb',
+    unlockText: 'Win a run with Orb',
+    look: { shape: 'dung', body: '#5c6b4a', accent: '#c9a56b', horn: true, wing: false, eyes: 0.9 },
+    bio: 'Pushes a ball of valuable garbage everywhere. Calls it "savings".',
+    winLine: 'Trundle adds the boss to the ball. It is a very good ball now.',
+  },
+  {
+    id: 'nib', name: 'Nib', species: 'Termite', tagline: 'Every crumb accounted for.',
+    hp: 54, harvest: 5, luck: 6, dmgPct: -0.12, speedPct: 0.03,
+    bonuses: ['+5 Harvest', '+6 Luck', '+25% Crumbs'],
+    drawbacks: ['−12% Damage'],
+    special: { crumbBonus: 0.25 },
+    startWeapons: ['thumbtack_gun', 'web_spinner', 'boomerang_husk'],
+    unlock: 'crumbs1000',
+    unlockText: 'Collect 1,000 crumbs total',
+    look: { shape: 'termite', body: '#d8c9a8', accent: '#b07f27', horn: false, wing: false, eyes: 0.9 },
+    bio: 'Has audited the hoard three times. Found it two crumbs short. Has suspicions.',
+    winLine: 'Nib counts the crumbs, twice, and allows herself one (1) celebration.',
+  },
+  {
+    id: 'vex', name: 'Vex', species: 'Assassin Bug', tagline: 'Everything has a soft spot.',
+    hp: 48, crit: 0.22, critMult: 0.45, dmgPct: 0.1, speedPct: 0.08, armor: -3,
+    bonuses: ['22% Crit Chance', '+45% Crit Damage', '+10% Damage'],
+    drawbacks: ['−3 Armour', 'Low HP'],
+    special: {},
+    startWeapons: ['pin_pricker', 'matchstick_rifle', 'frost_dew_orb'],
+    unlock: 'elite25',
+    unlockText: 'Defeat 25 elites',
+    look: { shape: 'assassin', body: '#c0563f', accent: '#ffd76a', horn: false, wing: false, eyes: 1, mask: true },
+    bio: 'Does not believe in fair fights. Considers this a personal philosophy, not a weakness.',
+    winLine: 'Vex was already behind the final boss. It never saw the puncture.',
+  },
+];
+
+const CHARACTER_BY_ID = {};
+for (const c of CHARACTERS) CHARACTER_BY_ID[c.id] = c;
+
+/* Fill every character's missing stats from the shared base. */
+for (const c of CHARACTERS) {
+  for (const k of Object.keys(BASE_CHARACTER)) if (c[k] === undefined) c[k] = BASE_CHARACTER[k];
+  c.bonuses = c.bonuses || [];
+  c.drawbacks = c.drawbacks || [];
+  c.special = c.special || {};
+  c.unlock = c.unlock || null;
+}

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CARAPACE — a skittering survival</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: #141220; overflow: hidden;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    -webkit-user-select: none; user-select: none;
+    touch-action: none;
+  }
+  #wrap { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { display: block; width: 100%; height: 100%; image-rendering: auto; }
+  #boot {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    color: #f4ecd8; background: #141220; font-size: 18px; letter-spacing: 2px;
+    transition: opacity .4s; pointer-events: none;
+  }
+  #boot.gone { opacity: 0; }
+  #bootErr {
+    position: fixed; left: 0; right: 0; bottom: 0; max-height: 45%; overflow: auto;
+    background: #2a1420; color: #ffb3bd; font: 12px/1.5 Consolas, monospace;
+    padding: 10px 16px; display: none; white-space: pre-wrap; z-index: 9;
+  }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game" aria-label="CARAPACE game canvas"></canvas></div>
+<div id="boot">HATCHING…</div>
+<pre id="bootErr"></pre>
+
+<!-- Classic scripts, ordered. Required for file:// double-click play. -->
+<script src="js/core/util.js?v=retune8"></script>
+<script src="js/core/save.js?v=retune8"></script>
+<script src="js/core/input.js?v=retune8"></script>
+<script src="js/core/audio.js?v=retune8"></script>
+<script src="js/core/gfx.js?v=retune8"></script>
+
+<script src="js/data/weapons.js?v=retune8"></script>
+<script src="js/data/items.js?v=retune8"></script>
+<script src="js/data/characters.js?v=retune8"></script>
+<script src="js/data/enemies.js?v=retune8"></script>
+<script src="js/data/waves.js?v=retune8"></script>
+<script src="js/data/content.js?v=retune8"></script>
+
+<script src="js/game/pool.js?v=retune8"></script>
+<script src="js/game/grid.js?v=retune8"></script>
+<script src="js/game/build.js?v=retune8"></script>
+<script src="js/game/entities.js?v=retune8"></script>
+<script src="js/game/world.js?v=retune8"></script>
+<script src="js/game/drawworld.js?v=retune8"></script>
+
+<script src="js/ui/widgets.js?v=retune8"></script>
+<script src="js/ui/hud.js?v=retune8"></script>
+<script src="js/ui/screens.js?v=retune8"></script>
+
+<script src="js/main.js?v=retune8"></script>
+</body>
+</html>

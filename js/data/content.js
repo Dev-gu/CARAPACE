@@ -201,6 +201,7 @@ const TIPS = [
   'A bad build feels the pressure around wave 8–12. That is normal.',
   'Six weapons of one class grants a strong set bonus.',
   'The shopkeeper is a woodlouse. He is doing his best.',
+  'Rare shop offers can be Epic, Legendary or Mythic relic abilities. You can hold one of each rarity.',
   'Pausing shows your full build. Use it.',
   'Damage numbers are per-hit. The DPS meter is in Settings.',
   'You cannot be trapped by a crowd. Enemies overlap you freely.',

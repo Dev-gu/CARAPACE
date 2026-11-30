@@ -78,11 +78,35 @@ const Screens = {
     return rows * 34;
   },
 
+  abilityRow(g, run, x, y, w) {
+    const abilities = run.abilities || [];
+    Gfx.text('ABILITIES (' + abilities.length + '/3)', x + 4, y, { size: 14, color: PAL.creamDim, weight: 800 });
+    const gap = 6;
+    const cw = (w - gap * 2) / 3;
+    for (let i = 0; i < ABILITY_RARITY_ORDER.length; i++) {
+      const rarity = ABILITY_RARITY_ORDER[i];
+      const color = RARITY[rarity].color;
+      const ability = abilities.map((id) => ABILITY_BY_ID[id]).find((a) => a && a.rarity === rarity);
+      const cx = x + i * (cw + gap);
+      const cy = y + 8;
+      Gfx.rr(cx, cy, cw, 30, 7, U.rgba(color, ability ? 0.14 : 0.04), U.rgba(color, ability ? 0.5 : 0.2), 1.4);
+      if (ability) Gfx.icon(ability.icon, cx + 15, cy + 15, 15, ability.color);
+      let label = ability ? ability.name : 'EMPTY ' + rarity.toUpperCase();
+      while (Gfx.measure(label, 12, 700) > cw - (ability ? 34 : 24) && label.length > 5) label = label.slice(0, -2) + '…';
+      Gfx.text(label, cx + (ability ? 27 : 12), cy + 20, { size: 12, color: ability ? PAL.cream : 'rgba(244,236,216,0.35)', weight: 700 });
+      if (UI.hit(cx, cy, cw, 30)) {
+        if (ability) UI.tip(ability.name, ability.desc + '\n' + ability.flavor);
+        else UI.tip(rarity.toUpperCase() + ' ABILITY SLOT', 'Rare shop offers can fill this slot. One ability per rarity.');
+      }
+    }
+    return 44;
+  },
+
   buildPanel(g, x, y, w, h, opts) {
     opts = opts || {};
     UI.panel(x, y, w, h, { header: opts.header || 'YOUR BUILD' });
     const run = g.run;
-    const stats = Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons, run.levelMods);
+    const stats = Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons, run.levelMods, run.abilities || []);
     // Weapons.
     Gfx.text('WEAPONS', x + 22, y + 82, { size: 14, color: PAL.creamDim, weight: 800 });
     for (let i = 0; i < 6; i++) {
@@ -102,8 +126,10 @@ const Screens = {
         Gfx.text('empty slot', x + 40, ry + 22, { size: 15, color: 'rgba(244,236,216,0.25)', weight: 600 });
       }
     }
-    // Items.
-    const iy = y + 96 + 6 * 40 + 16;
+    // Abilities.
+    let iy = y + 96 + 6 * 40 + 12;
+    this.abilityRow(g, run, x + 18, iy, w - 36);
+    iy += 48;
     Gfx.text('ITEMS (' + run.items.length + ')', x + 22, iy, { size: 14, color: PAL.creamDim, weight: 800 });
     const counts = {};
     for (const id of run.items) counts[id] = (counts[id] || 0) + 1;
@@ -202,7 +228,7 @@ const Screens = {
     y += bh + gap;
     if (UI.button('t_credits', bx, y, bw, bh, 'CREDITS', { size: 18 })) g.goto('credits');
 
-    Gfx.text('v1.0  •  ' + ACHIEVEMENTS.length + ' achievements  •  ' + ITEMS.length + ' items  •  ' + WEAPONS.length + ' weapons',
+    Gfx.text('v1.0  •  ' + ACHIEVEMENTS.length + ' achievements  •  ' + ITEMS.length + ' items  •  ' + ABILITIES.length + ' abilities  •  ' + WEAPONS.length + ' weapons',
       150, Config.H - 84, { size: 15, color: 'rgba(244,236,216,0.35)', weight: 600 });
     if (Save.notice) {
       Gfx.text(Save.notice, 150, Config.H - 58, { size: 15, color: PAL.danger, weight: 700 });
@@ -376,7 +402,7 @@ const Screens = {
     const c = Gfx.ctx;
     this.backdrop(g, dt);
     this.overlay(0.5);
-    const stats = Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons, run.levelMods);
+    const stats = Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons, run.levelMods, run.abilities || []);
     // Header.
     Gfx.text('THE CRUMB MARKET', 60, 86, { size: 44, color: PAL.cream, weight: 900, outline: 6, shadow: 6 });
     const recovered = run.lastWaveHeal || 0;
@@ -469,8 +495,11 @@ const Screens = {
         Gfx.text('empty', px + 36, ry + 24, { size: 14, color: 'rgba(244,236,216,0.25)', weight: 600 });
       }
     }
+    // Abilities.
+    const ay = wy + 6 * 44 + 14;
+    this.abilityRow(g, run, px + 18, ay, pw - 36);
     // Items.
-    const iy = wy + 6 * 44 + 16;
+    const iy = ay + 50;
     Gfx.text('ITEMS (' + run.items.length + ')', px + 22, iy, { size: 14, color: PAL.creamDim, weight: 800 });
     const counts = {};
     for (const id of run.items) counts[id] = (counts[id] || 0) + 1;
@@ -529,10 +558,12 @@ const Screens = {
 
   offerCard(g, o, x, y, w, h, index, stats) {
     const run = g.run;
-    const entry = o.kind === 'weapon' ? WEAPON_BY_ID[o.id] : ITEM_BY_ID[o.id];
+    const isWeapon = o.kind === 'weapon';
+    const isAbility = o.kind === 'ability';
+    const entry = isWeapon ? WEAPON_BY_ID[o.id] : isAbility ? ABILITY_BY_ID[o.id] : ITEM_BY_ID[o.id];
     if (!entry) return;
     const c = Gfx.ctx;
-    const rarity = o.kind === 'item' ? RARITY[entry.rarity].color : TIER_COLOR[(o.tier || 1) - 1];
+    const rarity = !isWeapon ? RARITY[entry.rarity].color : TIER_COLOR[(o.tier || 1) - 1];
     const hover = UI.hit(x, y, w, h);
     const affordable = run.crumbs >= o.price && !o.sold;
     Gfx.rr(x, y, w, h, 16, hover ? 'rgba(48,43,62,0.98)' : 'rgba(34,30,46,0.97)', PAL.ink, 3);
@@ -558,7 +589,7 @@ const Screens = {
       Gfx.text(entry.cls.toUpperCase(), x + w / 2, y + 168, { size: 12, color: rarity, align: 'center', weight: 900 });
     } else {
       Gfx.icon(entry.icon, x + w / 2, y + 108, 86, entry.color);
-      Gfx.text(entry.rarity.toUpperCase(), x + w / 2, y + 168, { size: 12, color: rarity, align: 'center', weight: 900 });
+      Gfx.text(entry.rarity.toUpperCase() + (isAbility ? ' ABILITY' : ''), x + w / 2, y + 168, { size: 12, color: rarity, align: 'center', weight: 900 });
     }
     const nameLines = Gfx.wrap(entry.name, w - 28, 22, 900);
     Gfx.text(nameLines[0], x + w / 2, y + 206, { size: 22, color: PAL.cream, align: 'center', weight: 900 });
@@ -568,6 +599,11 @@ const Screens = {
       }
       const statText = 'DMG ' + Math.round(entry.dmg) + '  •  CD ' + entry.cd.toFixed(2) + 's';
       Gfx.text(statText, x + w / 2, y + 248, { size: 12, color: PAL.creamDim, align: 'center', weight: 700 });
+    } else if (isAbility) {
+      const filled = (run.abilities || []).some((id) => ABILITY_BY_ID[id] && ABILITY_BY_ID[id].rarity === entry.rarity);
+      Gfx.text(filled ? 'SLOT FILLED' : 'EMPTY ' + entry.rarity.toUpperCase() + ' SLOT', x + w / 2, y + 248, {
+        size: 12, color: filled ? PAL.danger : rarity, align: 'center', weight: 800,
+      });
     } else {
       const max = ITEM_BY_ID[entry.id].max || 1;
       const owned = run.items.filter((i) => i === entry.id).length;
@@ -597,7 +633,9 @@ const Screens = {
     })) g.lockOffer(index);
     if (hover) {
       let extra = entry.desc + '\n\n' + entry.flavor;
-      if (o.kind === 'item') {
+      if (isAbility) {
+        extra += '\n\nOne ability per rarity slot. Abilities are rare shop offers; their damage scales with Damage% and Elemental%.';
+      } else if (o.kind === 'item') {
         const max = entry.max || 1;
         const owned = run.items.filter((i) => i === entry.id).length;
         extra += '\n\nOwned ' + owned + ' / ' + max;
@@ -788,7 +826,7 @@ const Screens = {
     this.overlay(0.72);
     const w = 1420, h = 800, x = 250, y = 140;
     UI.panel(x, y, w, h, { header: 'PAUSED — ' + (CHARACTER_BY_ID[run.charId] || {}).name, headerColor: 'rgba(255,255,255,0.06)' });
-    const stats = Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons, run.levelMods);
+    const stats = Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons, run.levelMods, run.abilities || []);
     Gfx.text('WAVE ' + run.wave + '  •  LEVEL ' + run.level + '  •  ' + U.time(g.runTime), x + 28, y + 90, {
       size: 18, color: PAL.creamDim, weight: 700,
     });
@@ -938,7 +976,7 @@ const Screens = {
     this.overlay(0.35);
     this.header('THE CODEX', 'Everything you have met, held, or survived. Hover for details.', '');
     const tabs = [
-      ['chars', 'BUGS'], ['weapons', 'WEAPONS'], ['items', 'ITEMS'], ['enemies', 'SWARM'], ['achievements', 'ACHIEVEMENTS'],
+      ['chars', 'BUGS'], ['weapons', 'WEAPONS'], ['items', 'ITEMS'], ['abilities', 'ABILITIES'], ['enemies', 'SWARM'], ['achievements', 'ACHIEVEMENTS'],
     ];
     const active = g.codexTab || 'chars';
     for (let i = 0; i < tabs.length; i++) {
@@ -957,6 +995,7 @@ const Screens = {
     if (active === 'chars') this.codexChars(g, x, y - scroll, w);
     else if (active === 'weapons') this.codexWeapons(g, x, y - scroll, w);
     else if (active === 'items') this.codexItems(g, x, y - scroll, w);
+    else if (active === 'abilities') this.codexAbilities(g, x, y - scroll, w);
     else if (active === 'enemies') this.codexEnemies(g, x, y - scroll, w);
     else this.codexAchievements(g, x, y - scroll, w);
     c.restore();
@@ -1035,6 +1074,36 @@ const Screens = {
       if (UI.hit(cx, cy, cw, chh)) {
         if (unlocked) UI.tip(it.name, it.desc + '\n' + it.flavor);
         else UI.tip('Locked item', 'Unlock: ' + (ACHIEVEMENT_BY_ID[it.unlock] ? ACHIEVEMENT_BY_ID[it.unlock].desc : '???'));
+      }
+    }
+  },
+
+  codexAbilities(g, x, y, w) {
+    const cw = 560, chh = 150;
+    for (let i = 0; i < ABILITIES.length; i++) {
+      const ability = ABILITIES[i];
+      const cx = x + 24 + (i % 3) * 590;
+      const cy = y + 24 + Math.floor(i / 3) * 168;
+      const color = RARITY[ability.rarity].color;
+      const seen = !!(Save.profile.discovered.abilities && Save.profile.discovered.abilities[ability.id]);
+      Gfx.rr(cx, cy, cw, chh, 12, U.rgba(color, 0.05), U.rgba(color, 0.35), 1.5);
+      Gfx.icon(ability.icon, cx + 42, cy + 56, 46, seen ? ability.color : '#57506a');
+      Gfx.text(seen ? ability.name : '???', cx + 84, cy + 34, { size: 20, color: seen ? PAL.cream : '#57506a', weight: 900 });
+      Gfx.text(seen ? ability.rarity.toUpperCase() + ' ABILITY' : 'UNDISCOVERED', cx + 84, cy + 56, {
+        size: 12, color: seen ? color : 'rgba(244,236,216,0.45)', weight: 800,
+      });
+      if (seen) {
+        const lines = Gfx.wrap(ability.desc, cw - 116, 14, 600);
+        for (let k = 0; k < Math.min(3, lines.length); k++) {
+          Gfx.text(lines[k], cx + 84, cy + 80 + k * 18, { size: 13, color: PAL.creamDim, weight: 600 });
+        }
+      } else {
+        Gfx.text('Found in a rare shop offer.', cx + 84, cy + 80, { size: 13, color: PAL.creamDim, weight: 600 });
+        Gfx.text('One ability per rarity slot.', cx + 84, cy + 100, { size: 13, color: 'rgba(244,236,216,0.45)', weight: 600 });
+      }
+      if (UI.hit(cx, cy, cw, chh)) {
+        if (seen) UI.tip(ability.name, ability.desc + '\n' + ability.flavor + '\n\nOne ability per rarity slot.');
+        else UI.tip('Undiscovered ability', 'Rare shop offers can fill an Epic, Legendary or Mythic ability slot.');
       }
     }
   },

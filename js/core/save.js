@@ -54,7 +54,7 @@ function defaultProfile() {
     tutorialSeen: false,
     daily: { date: '', bestWave: 0, attempts: 0 },
     achievements: {},          // id -> { at, progress }
-    discovered: { weapons: {}, items: {}, enemies: {}, chars: {} },
+    discovered: { weapons: {}, items: {}, abilities: {}, enemies: {}, chars: {} },
     charBest: {},              // charId -> best wave (normal)
     charWins: {},              // charId -> { normal: n, danger1: n, ... }
     favWeapon: {},             // weaponId -> damage dealt
@@ -109,7 +109,7 @@ const Save = {
     // Ensure nested profile shapes exist even after partial writes.
     const p = this.profile;
     if (typeof p.discovered !== 'object' || !p.discovered) p.discovered = defaultProfile().discovered;
-    for (const k of ['weapons', 'items', 'enemies', 'chars']) {
+    for (const k of ['weapons', 'items', 'abilities', 'enemies', 'chars']) {
       if (typeof p.discovered[k] !== 'object' || !p.discovered[k]) p.discovered[k] = {};
     }
     if (typeof p.achievements !== 'object' || !p.achievements) p.achievements = {};

@@ -34,7 +34,7 @@ const Build = {
     }
   },
 
-  compute(char, items, weapons, levelMods) {
+  compute(char, items, weapons, levelMods, abilities) {
     const s = {
       maxHp: 0, regen: 0, lifesteal: 0, dmgPct: 0, meleePct: 0, rangedPct: 0, elemPct: 0,
       atkSpeed: 0, crit: 0, critMult: 0, range: 0, armor: 0, dodge: 0, speedPct: 0,
@@ -75,6 +75,13 @@ const Build = {
     }
     // Level-up choices.
     if (levelMods) this.applyMods(s, levelMods);
+    // Relic abilities can carry passive stat payloads too.
+    if (abilities) {
+      for (let i = 0; i < abilities.length; i++) {
+        const ability = ABILITY_BY_ID[abilities[i]];
+        if (ability) this.applyMods(s, ability.mods);
+      }
+    }
 
     // Weapon class set bonuses (2 / 4 / 6 of one class).
     const counts = { melee: 0, ranged: 0, elemental: 0, support: 0 };
@@ -180,7 +187,8 @@ const Build = {
   },
 
   price(entry, wave, s, tier) {
-    const rarityMul = entry.rarity ? RARITY[entry.rarity].mul : 1 + 0.28 * ((tier || 1) - 1);
+    const rarityMul = entry.priceMul != null ? entry.priceMul
+      : entry.rarity ? RARITY[entry.rarity].mul : 1 + 0.28 * ((tier || 1) - 1);
     let p = entry.price * 1.08 * (1 + 0.08 * (wave - 1)) * rarityMul;
     p *= 1 - (s.specials.cheapShop || 0);
     return Math.max(4, Math.round(p / 2) * 2);
@@ -197,13 +205,69 @@ const Build = {
     return WEAPONS.filter((w) => Achievements.isUnlocked(w, profile));
   },
 
+  /* Ability offers are deliberately scarce. Rarity weights favour Epic,
+     while Luck slowly makes Legendary and Mythic appearances more likely. */
+  abilityChance(wave, luck) {
+    return U.clamp(0.028 + Math.max(0, wave || 1) * 0.0012 + Math.max(0, luck || 0) * 0.00035, 0, 0.065);
+  },
+
+  abilityRarityWeights(luck) {
+    const l = Math.max(0, luck || 0);
+    return {
+      epic: Math.max(45, 80 - l * 0.3),
+      legendary: 15 + l * 0.2,
+      mythic: 5 + l * 0.1,
+    };
+  },
+
+  rollAbility(rng, luck, ownedRarities) {
+    const occupied = ownedRarities || {};
+    const weights = this.abilityRarityWeights(luck);
+    let total = 0;
+    for (const rarity of ABILITY_RARITY_ORDER) {
+      if (!occupied[rarity]) total += weights[rarity];
+    }
+    if (total <= 0) return null;
+    let roll = rng.next() * total;
+    let chosen = null;
+    for (const rarity of ABILITY_RARITY_ORDER) {
+      if (occupied[rarity]) continue;
+      roll -= weights[rarity];
+      if (roll <= 0) { chosen = rarity; break; }
+    }
+    if (!chosen) chosen = ABILITY_RARITY_ORDER.find((r) => !occupied[r]);
+    const pool = ABILITIES.filter((a) => a.rarity === chosen);
+    return pool.length ? rng.pick(pool) : null;
+  },
+
   /* Four shop offers. Weapons and items are both options; the shop can offer
      a locked weapon slot and let the UI combine/replace. */
-  rollShop(rng, wave, s, profile, count) {
+  rollShop(rng, wave, s, profile, count, ownedAbilities) {
     const offers = [];
     const items = this.unlockedItems(profile);
     const weapons = this.unlockedWeapons(profile);
+    const ownedRarities = {};
+    for (const id of ownedAbilities || []) {
+      const ability = ABILITY_BY_ID[id];
+      if (ability) ownedRarities[ability.rarity] = true;
+    }
+    let abilityOffered = false;
     for (let i = 0; i < count; i++) {
+      // At most one relic appears in a shop. Its rarity is rolled separately
+      // from ordinary item rarity, so it stays a special event.
+      if (!abilityOffered && rng.chance(this.abilityChance(wave, s.luck))) {
+        const ability = this.rollAbility(rng, s.luck, ownedRarities);
+        if (ability) {
+          abilityOffered = true;
+          ownedRarities[ability.rarity] = true;
+          offers.push({
+            kind: 'ability', id: ability.id, tier: 1,
+            price: this.price(ability, wave, s),
+            sold: false, locked: false,
+          });
+          continue;
+        }
+      }
       const wantWeapon = rng.chance(0.44);
       if (wantWeapon && weapons.length) {
         const w = rng.pick(weapons);

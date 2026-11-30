@@ -155,6 +155,42 @@ const HUD = {
     }
     Gfx.text('SPACE', dashX, dashY + 50, { size: 11, color: 'rgba(244,236,216,0.35)', align: 'center', weight: 700 });
 
+    // ---- Relic abilities: slot icons and live cooldowns ----
+    if (w.abilities && w.abilities.length) {
+      let abX = dashX + 66;
+      const abY = dashY + 14;
+      for (let i = 0; i < ABILITY_RARITY_ORDER.length; i++) {
+        const rarity = ABILITY_RARITY_ORDER[i];
+        const ability = w.abilities.find((a) => a.rarity === rarity);
+        if (!ability) continue;
+        const color = RARITY[rarity].color;
+        const cast = w.abilityRuntime.find((a) => a.def === ability);
+        const casting = !!(cast && cast.flash > 0);
+        const ready = !cast;
+        const frac = cast ? U.clamp(1 - cast.timer / Math.max(0.5, ability.cooldown || 1), 0, 1) : 1;
+        Gfx.circle(abX, abY, 23, 'rgba(10,8,16,0.72)', U.rgba(color, 0.7), 2.5);
+        Gfx.icon(ability.icon, abX, abY, 22, (ready || casting) ? ability.color : 'rgba(244,236,216,0.45)');
+        if (cast && !ready && !casting) {
+          c.save();
+          c.beginPath();
+          c.moveTo(abX, abY);
+          c.arc(abX, abY, 24, -Math.PI / 2, -Math.PI / 2 + U.TAU * frac);
+          c.closePath();
+          c.globalAlpha = 0.28;
+          c.fillStyle = color;
+          c.fill();
+          c.restore();
+          Gfx.text(Math.ceil(cast.timer), abX, abY + 39, { size: 11, color: color, align: 'center', weight: 900 });
+        } else if (casting) {
+          Gfx.text('CAST', abX, abY + 39, { size: 10, color: color, align: 'center', weight: 900 });
+        } else {
+          Gfx.text(rarity.charAt(0).toUpperCase(), abX, abY + 39, { size: 11, color, align: 'center', weight: 900 });
+        }
+        if (UI.hit(abX - 26, abY - 26, 52, 52)) UI.tip(ability.name, ability.desc + '\n' + ability.flavor);
+        abX += 58;
+      }
+    }
+
     // ---- Optional DPS ----
     if (Save.settings.dpsMeter && w.waveTime > 0.5) {
       const dps = Math.round(w.damageThisWave / w.waveTime);

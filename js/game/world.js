@@ -41,7 +41,7 @@ class World {
     };
     this.grid = new SpatialGrid(this.arenaW, this.arenaH, 96);
 
-    this.stats = Build.compute(this.char, run.items, run.weapons, run.levelMods);
+    this.stats = Build.compute(this.char, run.items, run.weapons, run.levelMods, run.abilities || []);
     this.player.maxHp = this.stats.maxHp;
     this.player.hp = Math.min(run.hp !== undefined ? run.hp : this.stats.maxHp, this.stats.maxHp);
     if (this.player.hp <= 0) this.player.hp = this.stats.maxHp;
@@ -100,6 +100,8 @@ class World {
     Gfx.cam.y = this.camY;
 
     this.buildWeaponRuntime();
+    this.abilityRuntime = [];
+    this.setupAbilities();
   }
 
   /* ------------------------------------------------------------------ *
@@ -107,7 +109,7 @@ class World {
    * ------------------------------------------------------------------ */
   recompute() {
     const oldShells = this.player.shells.length;
-    this.stats = Build.compute(this.char, this.run.items, this.run.weapons, this.run.levelMods);
+    this.stats = Build.compute(this.char, this.run.items, this.run.weapons, this.run.levelMods, this.run.abilities || []);
     this.player.maxHp = this.stats.maxHp;
     this.player.hp = Math.min(this.player.hp, this.player.maxHp);
     this.player.pips = this.stats.pips;
@@ -175,6 +177,7 @@ class World {
 
     this.updatePlayer(dt);
     this.updateWeapons(dt);
+    this.updateAbilities(dt);
     this.updateEnemies(dt);
     this.updateProjectiles(dt);
     this.updateMines(dt);
@@ -414,6 +417,170 @@ class World {
           w.timer = Build.cooldown(def, s, w.tier);
         }
       }
+    }
+  }
+
+  /* ------------------------------------------------------------------ *
+   * RELIC ABILITIES
+   * ------------------------------------------------------------------ */
+  setupAbilities() {
+    this.abilities = (this.run.abilities || []).map((id) => ABILITY_BY_ID[id]).filter(Boolean);
+    this.abilityRuntime = this.abilities
+      .filter((a) => a.effect && a.effect !== 'passive' && a.effect !== 'hive')
+      .map((def, i) => ({ def, timer: 1.4 + i * 0.7 }));
+    if (this.abilities.some((a) => a.effect === 'hive')) this.spawnHiveTurrets();
+  }
+
+  updateAbilities(dt) {
+    if (this.phase !== 'fight' || this.waveEnded) return;
+    for (let i = 0; i < this.abilityRuntime.length; i++) {
+      const cast = this.abilityRuntime[i];
+      cast.timer -= dt;
+      cast.flash = Math.max(0, (cast.flash || 0) - dt);
+      if (cast.timer <= 0) {
+        cast.timer = Math.max(0.5, cast.def.cooldown || 10);
+        cast.flash = 0.45;
+        this.castAbility(cast.def);
+      }
+    }
+  }
+
+  abilityPower(def) {
+    return (def.damage + (def.waveDamage || 0) * this.wave) *
+      (1 + this.stats.dmgPct * 0.4 + this.stats.elemPct * 0.2);
+  }
+
+  castAbility(def) {
+    if (!def) return;
+    if (def.effect === 'stormcall') this.castStormcall(def);
+    else if (def.effect === 'singularity') this.castSingularity(def);
+    else if (def.effect === 'eclipse') this.castEclipse(def);
+    else if (def.effect === 'devour') this.castWorldeater(def);
+  }
+
+  castStormcall(def) {
+    const p = this.player;
+    const hit = {};
+    let fromX = p.x, fromY = p.y;
+    const dmg = this.abilityPower(def);
+    const targets = def.targets || 6;
+    for (let i = 0; i < targets; i++) {
+      const target = this.grid.nearest(fromX, fromY, def.radius || 520, (e) => e.alive && !hit[e.uid]);
+      if (!target) break;
+      hit[target.uid] = true;
+      const tx = target.x, ty = target.y;
+      this.addFx('chain', fromX, fromY, { x2: tx, y2: ty, color: def.color, life: 0.18, width: 5 });
+      this.addParticles(tx, ty, 7, def.color, 130, 7, 0.35, 'spark');
+      target.slowPct = Math.max(target.slowPct || 0, 0.45);
+      target.slowTime = Math.max(target.slowTime || 0, 1.2);
+      this.damageEnemy(target, dmg, { color: def.color, source: 'stormcall', knock: 70, noCrit: true });
+      fromX = tx; fromY = ty;
+    }
+    this.addFx('ring', p.x, p.y, { radius: 42, color: def.color, life: 0.25, width: 4 });
+    this.addParticles(p.x, p.y, 10, def.color, 120, 8, 0.35, 'spark');
+    if (!this.headless) Audio.sfx('chain', { vol: 0.65, pitch: 1.25 });
+  }
+
+  castSingularity(def) {
+    const p = this.player;
+    const radius = def.radius || 520;
+    const dmg = this.abilityPower(def);
+    const targets = [];
+    this.grid.query(p.x, p.y, radius, (e) => { if (e.alive) targets.push(e); });
+    for (let i = 0; i < targets.length; i++) {
+      const e = targets[i];
+      if (!e.alive) continue;
+      if (!e.boss) {
+        const dx = p.x - e.x, dy = p.y - e.y;
+        e.x += dx * 0.42;
+        e.y += dy * 0.42;
+      }
+      e.slowPct = Math.max(e.slowPct || 0, 0.6);
+      e.slowTime = Math.max(e.slowTime || 0, 1.5);
+      this.damageEnemy(e, dmg, { color: def.color, source: 'singularity', knock: 220, noCrit: true });
+    }
+    this.addFx('ring', p.x, p.y, { radius, color: def.color, life: 0.5, width: 10 });
+    this.addFx('ring', p.x, p.y, { radius: 90, color: PAL.cream, life: 0.32, width: 5 });
+    this.addParticles(p.x, p.y, 30, def.color, 280, 11, 0.55, 'spark');
+    Gfx.addTrauma(0.35);
+    this.hitStopTimer = Math.max(this.hitStopTimer, 0.04);
+    if (!this.headless) Audio.sfx('explode', { vol: 0.7, pitch: 0.8 });
+  }
+
+  castEclipse(def) {
+    const p = this.player;
+    const dmg = this.abilityPower(def);
+    const radius = def.radius || 900;
+    // Enemy projectiles dissolve in the dark.
+    for (const pr of this.pools.projectile.items) {
+      if (!pr.alive || pr.owner !== 2) continue;
+      if (U.dist2(pr.x, pr.y, p.x, p.y) > radius * radius) continue;
+      pr.alive = false;
+      this.pools.projectile.live = Math.max(0, this.pools.projectile.live - 1);
+      this.addParticles(pr.x, pr.y, 3, def.color, 80, 5, 0.3, 'circle');
+    }
+    this.grid.query(p.x, p.y, radius, (e) => {
+      if (!e.alive) return;
+      e.slowPct = Math.max(e.slowPct || 0, 0.7);
+      e.slowTime = Math.max(e.slowTime || 0, 3);
+      this.damageEnemy(e, dmg, { color: def.color, source: 'eclipse', knock: 180, noCrit: true });
+    });
+    this.addFx('explosion', p.x, p.y, { radius, color: def.color, life: 0.55, width: 12 });
+    this.addFx('ring', p.x, p.y, { radius: 170, color: PAL.ink, life: 0.4, width: 8 });
+    this.addParticles(p.x, p.y, 38, def.color, 320, 12, 0.7, 'spark');
+    Gfx.addTrauma(0.55);
+    this.hitStopTimer = Math.max(this.hitStopTimer, 0.06);
+    if (!this.headless) Audio.sfx('killBig', { vol: 0.65, pitch: 0.8 });
+  }
+
+  castWorldeater(def) {
+    const p = this.player;
+    const radius = def.radius || 650;
+    const candidates = [];
+    this.grid.query(p.x, p.y, radius, (e) => { if (e.alive) candidates.push(e); });
+    candidates.sort((a, b) => U.dist2(p.x, p.y, a.x, a.y) - U.dist2(p.x, p.y, b.x, b.y));
+    const targets = def.targets || 6;
+    let eaten = 0;
+    const bossDmg = this.abilityPower(def);
+    for (let i = 0; i < candidates.length && eaten < targets; i++) {
+      const e = candidates[i];
+      if (!e.alive) continue;
+      const ex = e.x, ey = e.y;
+      this.addFx('ring', ex, ey, { radius: 36, color: def.color, life: 0.3, width: 5 });
+      this.addParticles(ex, ey, 12, def.color, 180, 8, 0.45, 'spark');
+      if (e.boss) {
+        this.damageEnemy(e, bossDmg, { color: def.color, source: 'worldeater', knock: 0, noCrit: true });
+      } else if ((e.invuln || 0) <= 0) {
+        this.addText(ex, ey - 24, 'DEVOURED', def.color, 20, false);
+        this.killEnemy(e, { source: 'worldeater' });
+        eaten++;
+      }
+    }
+    const heal = p.maxHp * 0.10;
+    p.hp = Math.min(p.maxHp, p.hp + heal);
+    this.addText(p.x, p.y - 52, '+' + Math.round(heal), PAL.dew, 22, false);
+    this.addFx('ring', p.x, p.y, { radius: 150, color: def.color, life: 0.4, width: 7 });
+    Gfx.addTrauma(0.3);
+    if (!this.headless) Audio.sfx('killBig', { vol: 0.65, pitch: 1.2 });
+  }
+
+  spawnHiveTurrets() {
+    const p = this.player;
+    const dmg = (14 + this.wave * 2.2) * (1 + this.stats.dmgPct * 0.5);
+    for (let i = 0; i < 2; i++) {
+      const t = this.pools.turret.spawn();
+      if (!t) continue;
+      t.alive = true;
+      t.x = U.clamp(p.x + (i === 0 ? -62 : 62), 60, this.arenaW - 60);
+      t.y = U.clamp(p.y - 42, 60, this.arenaH - 60);
+      t.px = t.x; t.py = t.y;
+      // The swarm's world is recreated each wave, so these can safely last the
+      // whole wave (including a long boss phase) without becoming permanent.
+      t.life = 9999; t.maxLife = 9999;
+      t.fireCd = 0.36; t.cd = 0.2 + i * 0.12;
+      t.dmg = dmg; t.range = 560; t.angle = 0;
+      t.color = '#ffd76a'; t.flash = 0; t.fromWeapon = 'hive_sovereign';
+      t.critChance = this.stats.crit; t.critMul = 2 + this.stats.critMult;
     }
   }
 

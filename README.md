@@ -10,6 +10,10 @@ The signature twist is **the Molt**. Your shell is a ring of chitin plates that 
 
 Everything is drawn in code: bold flat vector shapes, thick ink outlines, sticker-style shadows and highlights. There are no images, fonts, audio files, libraries, CDNs or build steps.
 
+### Relic abilities
+
+Rare shop offers can contain one of six **relic abilities**. A run holds one ability of each rarity — Epic, Legendary and Mythic — and each is deliberately scarce, with Mythic offers especially rare until Luck rises. They auto-trigger in combat and are tuned to be run-defining: lightning chains, gravity wells, eternal wasp turrets, a screen-wide eclipse, and a devouring maw. Your current abilities and cooldowns appear on the HUD and in the pause/build panel.
+
 ---
 
 ## Run it
@@ -52,7 +56,7 @@ Arena boundaries are visible; the camera leads slightly in your movement directi
 2. **Survive a timed wave.** Weapons aim and fire themselves. Enemies telegraph spawns and dangerous attacks.
 3. **Collect crumbs** — they are both currency and XP. Uncollected crumbs are banked and pay double next wave.
 4. **Level up.** Each level queues a choice of 4 stat cards after the wave; rerolls cost crumbs.
-5. **Shop.** Four offers, reroll, lock offers for later, sell or merge duplicate weapons. All six slots full? The shop offers a merge or a replacement instead of failing silently.
+5. **Shop.** Four offers, reroll, lock offers for later, sell or merge duplicate weapons. All six slots full? The shop offers a merge or a replacement instead of failing silently. Rarely, an offer is an Epic, Legendary or Mythic relic ability.
 6. **Repeat for 20 waves**, with a boss at wave 10 and the final boss at wave 20. You recover 25% of max HP between waves while you spend. Win to unlock **Endless** mode and higher **Danger** tiers. Normal is tuned as the learning difficulty; Danger I–V are the escalation.
 
 Death is permanent within a run, but the profile keeps unlocks, records, best waves and achievements. The run is snapshotted at every shop so **Continue** works after quitting.
@@ -70,6 +74,7 @@ Shell layers (1–4 pips each) absorb whole hits. A broken layer fires a damagin
 | Playable bugs | **12** (6 start, 6 achievement unlocks) |
 | Weapons | **30** — 8 melee, 9 ranged, 7 elemental, 6 support/odd |
 | Items | **85** — 28 common, 27 uncommon, 20 rare, 10 legendary; 20 are unlockable |
+| Relic abilities | **6** — 2 Epic, 2 Legendary, 2 Mythic; rare shop drops, one per rarity slot |
 | Bestiary entries | **26** — 24 regular enemies + 2 bosses |
 | Enemy behaviours | Chasers, swarmers, chargers, shooters (single/spread/rings), splitters, exploders, spawner nests, healers, tanks, burrowers, erratic, bosses |
 | Elite modifiers | 4 — Frenzied, Plated, Fecund, Leeching, each with a crown, aura and guaranteed cache |
@@ -83,11 +88,12 @@ Shell layers (1–4 pips each) absorb whole hits. A broken layer fires a damagin
 ### Systems
 
 - **Weapons** — six slots in a ring around the hero; each aims and fires independently. Tiers 1–4 (grey/blue/purple/red). Two identical copies combine into the next tier. Class tags (melee/ranged/elemental/support) grant set bonuses at 2/4/6.
+- **Relic abilities** — six rare, overpowered auto-trigger powers across Epic/Legendary/Mythic. One slot per rarity; ability damage scales with Damage% and Elemental%. The HUD shows each owned ability and its cooldown.
 - **Stats** — Max HP, regen, life steal, damage %, melee/ranged/elemental damage, attack speed, crit, range, armour (diminishing returns; negative armour adds damage taken, bounded at the −40 floor), dodge (60% cap), move speed, luck, harvest, pickup range, shell layers/pips, Ecdysis. Every stat has a tooltip with its formula, and the shop's All Stats sheet explains how the numbers stack.
 - **Enemies** — separation steering keeps crowds organic; spawns are telegraphed and never land on the player. Elites drop caches. Bosses have intro name cards, a boss bar, three phases and telegraphed bullet rings, charges, summons and hazards.
 - **Pickups** — crumbs magnetise and tick upward in pitch, dewdrops heal, caches give a free item choice at wave end. The wave-clear chain-pops every remaining bug and vacuums pickups to you.
 - **Arena** — a 2,600 × 1,800 board under a porch, with planks, puddles, moss, a bare bulb and a hoard. Offscreen arrows mark elites, bosses and dangerous shooters.
-- **Meta** — profile stats, per-character best wave and win markers per difficulty, favourite weapon by damage, collection codex (bugs, weapons, items, swarm, achievements), daily challenge, unlock notifications.
+- **Meta** — profile stats, per-character best wave and win markers per difficulty, favourite weapon by damage, collection codex (bugs, weapons, items, abilities, swarm, achievements), daily challenge, unlock notifications.
 
 ---
 
@@ -145,6 +151,7 @@ js/core/gfx.js             DPR scaling/letterbox, camera, shake, vector helpers,
 
 js/data/weapons.js         30 weapons and their attack descriptors
 js/data/items.js           85 items, unlocks, special flags
+js/data/abilities.js        6 rare Epic/Legendary/Mythic relic abilities
 js/data/characters.js      12 characters, looks, bonuses, unlock conditions
 js/data/enemies.js         24 enemies, 2 bosses, 4 elite modifiers
 js/data/waves.js           20 waves, modifiers, endless scaling, 6 difficulties

@@ -105,6 +105,14 @@ Seeds are explicitly recorded so this table can be reproduced with `Game.simulat
 
 **10 wins / 10 runs.** This is a fixed-seed spot sample, not a statistically robust win rate. Normal is now deliberately forgiving; the Danger tiers are where a player goes for pressure. The bot reaches late waves with every base character, and the glass-cannon Sting now survives its wave-14 check.
 
+### Relic abilities
+
+Relic abilities are deliberately outside the item rarity roll. Each shop card independently has a base **6%** chance to be a relic offer, scaled by Luck; when the roll succeeds, the ability rarity weights are **80% Epic / 15% Legendary / 5% Mythic** before Luck shifts them. A run holds one ability per rarity, so it can hold at most three, and an owned rarity is removed from the pool.
+
+In a deterministic 1,000-shop sample at wave 10, 0 Luck produced a relic in **16.4%** of shops (134 Epic / 23 Legendary / 7 Mythic offers). At 100 Luck it was **23.2%**, with 42 Mythic offers. Wave-10 prices were **116–126** crumbs for Epic, **178–194** for Legendary and **260–278** for Mythic.
+
+Ability damage uses `base + wave × per-wave`, scaled by 40% of Damage% and 20% of Elemental%. Cooldowns are 7–12 s; Hive Sovereign's two turrets last the whole wave. The six abilities are intentionally strong for their price because the slots and offer rate are the limiting resource, not the purchase cost.
+
 ### Boss verification
 
 - **Wave 10:** boss spawned, phases observed 0 → 1 → 2, boss died, `bossDefeated = true`, wave cleared in 55.1 s including adds.

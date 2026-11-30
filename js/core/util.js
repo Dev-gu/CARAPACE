@@ -187,7 +187,9 @@ const RARITY = {
   common:    { name: 'Common',    color: '#a9b3ab', w: 60, mul: 1.0,  glow: 0.0 },
   uncommon:  { name: 'Uncommon',  color: '#6fd08c', w: 26, mul: 1.25, glow: 0.12 },
   rare:      { name: 'Rare',      color: '#6aa9ff', w: 11, mul: 1.6,  glow: 0.22 },
+  epic:      { name: 'Epic',      color: '#b98cff', w: 0,  mul: 1.4,  glow: 0.55 },
   legendary: { name: 'Legendary', color: '#ffd76a', w: 3,  mul: 2.2,  glow: 0.4 },
+  mythic:    { name: 'Mythic',    color: '#ff5cb8', w: 0,  mul: 3.2,  glow: 0.7 },
 };
 
 const TIER_MUL = [1, 1.6, 2.4, 3.6];

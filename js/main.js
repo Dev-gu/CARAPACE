@@ -264,6 +264,7 @@ const Game = {
       difficulty: difficulty || 'normal',
       weapons: [{ id: weaponId, tier: 1 }],
       items: [],
+      abilities: [],
       levelMods: {},
       wave: 1,
       crumbs: 18,
@@ -532,7 +533,7 @@ const Game = {
     const run = this.run;
     const seed = (run.seed ^ (run.wave * 7919) ^ ((run.level + 1) * 2654435761) ^ ((this.levelRerolls + 1) * 40503)) >>> 0;
     this.levelRng = new RNG(seed);
-    const stats = Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons, run.levelMods);
+    const stats = Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons, run.levelMods, run.abilities || []);
     this.levelChoices = Build.rollUpgrades(this.levelRng, stats.luck, 4);
   },
 
@@ -575,7 +576,7 @@ const Game = {
     this.mode = 'cache';
     UI.resetNav();
     Audio.setMode('menu');
-    const stats = Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons, run.levelMods);
+    const stats = Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons, run.levelMods, run.abilities || []);
     const rng = new RNG((run.seed ^ (run.wave * 104729) ^ 0xbadc0de) >>> 0);
     const pool = Build.unlockedItems(Save.profile);
     this.cacheChoices = [];
@@ -607,9 +608,15 @@ const Game = {
    * ------------------------------------------------------------------ */
   newShopOffers(count) {
     const run = this.run;
-    const stats = Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons, run.levelMods);
+    const stats = Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons, run.levelMods, run.abilities || []);
     const rng = new RNG((run.seed ^ (run.wave * 7907) ^ (run.stats.rerolls * 65537)) >>> 0);
-    return Build.rollShop(rng, run.wave, stats, Save.profile, count);
+    // A locked relic still reserves its rarity, so a reroll cannot produce a
+    // second offer for a slot the player could only fill once.
+    const blocked = (run.abilities || []).slice();
+    const lockedNow = run.shop ? run.shop.offers.filter((o) => o.kind === 'ability' && o.locked && !o.sold) : [];
+    for (const o of lockedNow) blocked.push(o.id);
+    for (const o of run.lockedOffers || []) if (o.kind === 'ability') blocked.push(o.id);
+    return Build.rollShop(rng, run.wave, stats, Save.profile, count, blocked);
   },
 
   openShop() {
@@ -637,7 +644,7 @@ const Game = {
   rerollCost() {
     const run = this.run;
     if (!run || !run.shop) return 0;
-    const stats = Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons, run.levelMods);
+    const stats = Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons, run.levelMods, run.abilities || []);
     let cost = Build.rerollCost(run.wave, run.shop.rerolls);
     if (run.shop.rerolls === 0 && (CHARACTER_BY_ID[run.charId].special.freeReroll || stats.specials.freeReroll)) cost = 0;
     return cost;
@@ -674,7 +681,24 @@ const Game = {
     const o = run.shop && run.shop.offers[i];
     if (!o || o.sold) return;
     if (run.crumbs < o.price) { Audio.sfx('deny'); return; }
-    if (o.kind === 'item') {
+    if (o.kind === 'ability') {
+      const ability = ABILITY_BY_ID[o.id];
+      if (!ability) return;
+      if (!Array.isArray(run.abilities)) run.abilities = [];
+      if (run.abilities.some((id) => ABILITY_BY_ID[id] && ABILITY_BY_ID[id].rarity === ability.rarity)) {
+        Audio.sfx('deny');
+        return;
+      }
+      run.crumbs -= o.price;
+      run.abilities.push(o.id);
+      o.sold = true;
+      o.soldAt = UI.time;
+      run.stats.buys++;
+      Save.profile.buys = (Save.profile.buys || 0) + 1;
+      Save.discover('abilities', o.id);
+      Audio.sfx('buy', { vol: 0.9, pitch: 1.12 });
+      this.toast(ability.name + ' — ' + ability.rarity.toUpperCase() + ' ABILITY', RARITY[ability.rarity].color);
+    } else if (o.kind === 'item') {
       const it = ITEM_BY_ID[o.id];
       if (!it) return;
       const owned = run.items.filter((x) => x === o.id).length;
@@ -738,7 +762,7 @@ const Game = {
     } else if (action === 'replace' && slot >= 0 && slot < run.weapons.length) {
       const old = run.weapons[slot];
       const oldDef = WEAPON_BY_ID[old.id];
-      const stats = Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons.filter((_, i) => i !== slot), run.levelMods);
+      const stats = Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons.filter((_, i) => i !== slot), run.levelMods, run.abilities || []);
       const refund = Math.round(Build.price(oldDef, run.wave, stats, old.tier) * 0.4);
       run.crumbs = run.crumbs - o.price + refund;
       run.weapons.splice(slot, 1);
@@ -757,7 +781,7 @@ const Game = {
     if (!run.weapons[i] || run.weapons.length <= 1) { Audio.sfx('deny'); return; }
     const wi = run.weapons[i];
     const def = WEAPON_BY_ID[wi.id];
-    const stats = Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons, run.levelMods);
+    const stats = Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons, run.levelMods, run.abilities || []);
     const refund = Math.max(2, Math.round(Build.price(def, run.wave, stats, wi.tier) * 0.5));
     run.crumbs += refund;
     run.weapons.splice(i, 1);
@@ -823,6 +847,15 @@ const Game = {
     }, snap.stats || {});
     run.weapons = Array.isArray(snap.weapons) ? snap.weapons : base.weapons;
     run.items = Array.isArray(snap.items) ? snap.items : [];
+    const seenAbilityRarities = {};
+    run.abilities = Array.isArray(snap.abilities)
+      ? snap.abilities.filter((id) => {
+        const ability = ABILITY_BY_ID[id];
+        if (!ability || seenAbilityRarities[ability.rarity]) return false;
+        seenAbilityRarities[ability.rarity] = true;
+        return true;
+      }).slice(0, 3)
+      : [];
     run.levelMods = snap.levelMods || {};
     run.finalized = false;
     run.over = false;
@@ -878,6 +911,7 @@ const Game = {
       difficulty: run.difficulty,
       weapons: run.weapons.map((w) => ({ id: w.id, tier: w.tier })),
       items: run.items.slice(),
+      abilities: Array.isArray(run.abilities) ? run.abilities.slice() : [],
       levelMods: Object.assign({}, run.levelMods),
       wave: run.wave,
       crumbs: run.crumbs,
@@ -1069,7 +1103,7 @@ const Game = {
       let guard = 0;
       while (run.pendingLevels > 0 && guard++ < 40) {
         const rs = new RNG((run.seed ^ (wave * 7919) ^ guard * 40503) >>> 0);
-        const choices = Build.rollUpgrades(rs, Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons, run.levelMods).luck, 4);
+        const choices = Build.rollUpgrades(rs, Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons, run.levelMods, run.abilities || []).luck, 4);
         const pick = choices[Math.floor(rs.next() * choices.length)];
         for (const k of Object.keys(pick.mods)) run.levelMods[k] = (run.levelMods[k] || 0) + pick.mods[k];
         run.pendingLevels--;
@@ -1084,10 +1118,24 @@ const Game = {
   // What a reasonable player buys first: a damaging weapon, then a trinket,
   // then utility (turrets/heals/orbits/mines).
   simOfferRank(o) {
+    if (o.kind === 'ability') return -1;
     if (o.kind !== 'weapon') return 1;
     const def = WEAPON_BY_ID[o.id];
     const k = def && def.attack ? def.attack.kind : 'shot';
     return (k === 'turret' || k === 'heal' || k === 'orbit' || k === 'mine') ? 2 : 0;
+  },
+
+  simBuyAbility(run, o) {
+    if (o.kind !== 'ability') return false;
+    const ability = ABILITY_BY_ID[o.id];
+    const owned = run.abilities || [];
+    const haveRarity = owned.some((id) => ABILITY_BY_ID[id] && ABILITY_BY_ID[id].rarity === (ability && ability.rarity));
+    if (ability && !haveRarity) {
+      if (!Array.isArray(run.abilities)) run.abilities = [];
+      run.crumbs -= o.price;
+      run.abilities.push(o.id);
+    }
+    return true;
   },
 
   simShop(run) {
@@ -1095,14 +1143,16 @@ const Game = {
     // (Previously this looped twice, giving the bot 8-12 offers per wave and
     // wildly inflating its build compared with real play.)
     for (let pass = 0; pass < 1; pass++) {
-      const stats = Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons, run.levelMods);
+      const stats = Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons, run.levelMods, run.abilities || []);
       const rng = new RNG((run.seed ^ (run.wave * 3571) ^ pass) >>> 0);
-      let offers = Build.rollShop(rng, run.wave, stats, Save.profile, 4);
+      let offers = Build.rollShop(rng, run.wave, stats, Save.profile, 4, run.abilities || []);
       // A competent shopper fills weapon slots before trinkets.
       offers = offers.slice().sort((a, b) => this.simOfferRank(a) - this.simOfferRank(b));
       for (const o of offers) {
         if (run.crumbs < o.price) continue;
-        if (o.kind === 'weapon') {
+        if (this.simBuyAbility(run, o)) {
+          // Ability slots are consumed by the helper.
+        } else if (o.kind === 'weapon') {
           const dup = Build.combineIndex(run.weapons, o.id, o.tier || 1);
           if (run.weapons.length < 6) {
             run.crumbs -= o.price;
@@ -1130,17 +1180,19 @@ const Game = {
     const cost = Build.rerollCost(run.wave, 0);
     if (run.crumbs > cost + 40) {
       run.crumbs -= cost;
-      const stats = Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons, run.levelMods);
+      const stats = Build.compute(CHARACTER_BY_ID[run.charId], run.items, run.weapons, run.levelMods, run.abilities || []);
       const rng = new RNG((run.seed ^ (run.wave * 9209)) >>> 0);
-      const offers = Build.rollShop(rng, run.wave, stats, Save.profile, 4)
+      const offers = Build.rollShop(rng, run.wave, stats, Save.profile, 4, run.abilities || [])
         .slice().sort((a, b) => this.simOfferRank(a) - this.simOfferRank(b));
       for (const o of offers) {
         if (run.crumbs < o.price) continue;
-        if (o.kind === 'item') {
+        if (this.simBuyAbility(run, o)) {
+          // Ability slots are consumed by the helper.
+        } else if (o.kind === 'item') {
           const it = ITEM_BY_ID[o.id];
           const owned = run.items.filter((x) => x === o.id).length;
           if (owned < it.max) { run.crumbs -= o.price; run.items.push(o.id); }
-        } else if (run.weapons.length < 6) {
+        } else if (o.kind === 'weapon' && run.weapons.length < 6) {
           run.crumbs -= o.price;
           run.weapons.push({ id: o.id, tier: o.tier || 1 });
         }

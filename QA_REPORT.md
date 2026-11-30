@@ -45,6 +45,14 @@ The screens reviewed after the changes are readable: the settings page has left-
 
 No unresolved CRITICAL issues remain. Normal’s 10/10 bot result is intentional: the bot is a strong proxy, Normal is the tutorial difficulty, and Danger I–V carry the pressure. The final fixed-seed sample is 10 wins / 0 losses; the bot proxy is intentionally stronger than a first-time human, so Normal remains forgiving while the Danger tiers provide pressure.
 
+## Relic abilities (new feature)
+
+Six rare relic abilities were added: **Stormcall** and **Gilded Carapace** (Epic), **Singularity** and **Hive Sovereign** (Legendary), and **Eclipse Heart** and **Worldeater** (Mythic). A run has one slot per rarity, so each run can hold at most three. Abilities auto-trigger, are displayed with live cooldowns on the HUD, and carry passive stat payloads through `Build.compute` where applicable.
+
+The drop rate is deliberately scarce. In a 1,000-shop deterministic sample at wave 10 with 0 Luck, 16.4% of shops contained a relic: 134 Epic, 23 Legendary, and 7 Mythic offers. At 100 Luck the same sample was 23.2% of shops, with 42 Mythic offers. An owned rarity is never offered again, and an all-three-owned sample produced zero offers. Prices at wave 10 were 116–126 crumbs for Epic, 178–194 for Legendary, and 260–278 for Mythic.
+
+Verified: buying all three rarities in one shop updates `run.abilities` and stats; Gilded Carapace produced 3 shell layers / 6 pips / +1 regen / +6 armour (8 total with Clank's base); Hive Sovereign spawned two live turrets and +20% attack speed; Stormcall hit six targets and slowed them; Singularity pulled and damaged eight; Eclipse damaged five, slowed five and dissolved an enemy projectile; Worldeater killed six mites and healed 10% max HP. A 16-second live simulation with Stormcall/Hive Sovereign/Eclipse cast five times, killed 15 enemies and left two turrets alive. The active HUD now flashes `CAST` for 0.45 s at the trigger; Hive Sovereign turrets last the full wave, including long boss phases; the codex keeps undiscovered relics masked until first seen. Saved runs round-trip abilities and offers; a legacy snapshot without abilities loads with an empty ability list. Screens inspected: `qa/abilities-shop.png`, `qa/abilities-shop-full.png`, `qa/abilities-hud.png`, `qa/abilities-codex.png`.
+
 ## Verification performed
 
 - `node --check` passed for every file under `js/` (exit 0).
@@ -59,6 +67,12 @@ No unresolved CRITICAL issues remain. Normal’s 10/10 bot result is intentional
 - Keybinding preservation test passed (see issue 5).
 - Static scan found no TODO/FIXME/placeholder/debugger left in gameplay files (the two console logs are in the explicit simulation mode).
 - Performance paths were not re-measured after the caps; the earlier stress result (320 enemies + 1,487 projectiles: 0.85 ms update, 5.72 ms draw) remains the measured ceiling. Normal play now caps live enemies at 90, below that stress case.
+
+## Ability limitations
+
+- Abilities are shop-only; elite caches and boss caches still contain items. This keeps their rarity predictable, but a player who never sees a relic offer may not encounter the system until a later run.
+- Ability damage is included in total damage and lifesteal, but is not attributed in the death summary's per-weapon bars.
+- No human-controlled balance pass was run specifically with Mythic abilities; the fixed-seed bot buys relics when they appear, but the sample sizes for individual Mythic builds are small.
 
 ## Not tested
 

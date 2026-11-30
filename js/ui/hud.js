@@ -168,7 +168,9 @@ const HUD = {
         const casting = !!(cast && cast.flash > 0);
         const frac = cast ? U.clamp(1 - cast.timer / Math.max(0.5, ability.cooldown || 1), 0, 1) : 1;
         Gfx.circle(abX, abY, 23, 'rgba(10,8,16,0.72)', U.rgba(color, 0.7), 2.5);
-        Gfx.icon(ability.icon, abX, abY, 22, casting ? ability.color : 'rgba(244,236,216,0.45)');
+        // Owned relics always keep their rarity colour; the cooldown arc and
+        // countdown communicate readiness without making the icon look disabled.
+        Gfx.icon(ability.icon, abX, abY, 22, ability.color);
         if (cast && !casting) {
           c.save();
           c.beginPath();

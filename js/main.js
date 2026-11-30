@@ -696,6 +696,7 @@ const Game = {
       run.stats.buys++;
       Save.profile.buys = (Save.profile.buys || 0) + 1;
       Save.discover('abilities', o.id);
+      Save.saveProfile();
       Audio.sfx('buy', { vol: 0.9, pitch: 1.12 });
       this.toast(ability.name + ' — ' + ability.rarity.toUpperCase() + ' ABILITY', RARITY[ability.rarity].color);
     } else if (o.kind === 'item') {
@@ -1150,9 +1151,8 @@ const Game = {
       offers = offers.slice().sort((a, b) => this.simOfferRank(a) - this.simOfferRank(b));
       for (const o of offers) {
         if (run.crumbs < o.price) continue;
-        if (this.simBuyAbility(run, o)) {
-          // Ability slots are consumed by the helper.
-        } else if (o.kind === 'weapon') {
+        if (this.simBuyAbility(run, o)) continue;
+        if (o.kind === 'weapon') {
           const dup = Build.combineIndex(run.weapons, o.id, o.tier || 1);
           if (run.weapons.length < 6) {
             run.crumbs -= o.price;
@@ -1186,9 +1186,8 @@ const Game = {
         .slice().sort((a, b) => this.simOfferRank(a) - this.simOfferRank(b));
       for (const o of offers) {
         if (run.crumbs < o.price) continue;
-        if (this.simBuyAbility(run, o)) {
-          // Ability slots are consumed by the helper.
-        } else if (o.kind === 'item') {
+        if (this.simBuyAbility(run, o)) continue;
+        if (o.kind === 'item') {
           const it = ITEM_BY_ID[o.id];
           const owned = run.items.filter((x) => x === o.id).length;
           if (owned < it.max) { run.crumbs -= o.price; run.items.push(o.id); }

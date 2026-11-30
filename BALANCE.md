@@ -107,9 +107,9 @@ Seeds are explicitly recorded so this table can be reproduced with `Game.simulat
 
 ### Relic abilities
 
-Relic abilities are deliberately outside the item rarity roll. Each shop card independently has a base **6%** chance to be a relic offer, scaled by Luck; when the roll succeeds, the ability rarity weights are **80% Epic / 15% Legendary / 5% Mythic** before Luck shifts them. A run holds one ability per rarity, so it can hold at most three, and an owned rarity is removed from the pool.
+Relic abilities are deliberately outside the item rarity roll. Each shop card independently has a **2.8% + 0.12% per wave** chance to be a relic offer (4.0% at wave 10, 5.2% at wave 20, capped at 6.5%), plus **0.035% per point of Luck**; when the roll succeeds, the ability rarity weights are **80% Epic / 15% Legendary / 5% Mythic** before Luck shifts them. A run holds one ability per rarity, so it can hold at most three, and an owned rarity is removed from the pool.
 
-In a deterministic 1,000-shop sample at wave 10, 0 Luck produced a relic in **16.4%** of shops (134 Epic / 23 Legendary / 7 Mythic offers). At 100 Luck it was **23.2%**, with 42 Mythic offers. Wave-10 prices were **116–126** crumbs for Epic, **178–194** for Legendary and **260–278** for Mythic.
+In a deterministic 1,000-shop sample at wave 10, 0 Luck produced a relic in **16.4%** of shops (134 Epic / 23 Legendary / 7 Mythic offers), close to the 15.0% expected from four 4% cards. At 100 Luck it was **23.2%**, with 42 Mythic offers. Wave-10 prices were **116–126** crumbs for Epic, **178–194** for Legendary and **260–278** for Mythic.
 
 Ability damage uses `base + wave × per-wave`, scaled by 40% of Damage% and 20% of Elemental%. Cooldowns are 7–12 s; Hive Sovereign's two turrets last the whole wave. The six abilities are intentionally strong for their price because the slots and offer rate are the limiting resource, not the purchase cost.
 

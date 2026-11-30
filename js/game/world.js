@@ -2206,14 +2206,17 @@ class World {
           t.flash = 0.08;
           const pr = this.pools.projectile.spawn();
           if (pr) {
+            // Turrets share the projectile pool with every weapon and enemy shot.
+            // A stale slot can otherwise inherit poison, explosions, splitting or
+            // an enemy owner from its previous life.
+            this.resetProjectile(pr, 1);
             pr.x = t.x; pr.y = t.y; pr.px = t.x; pr.py = t.y;
             pr.vx = Math.cos(t.angle) * 720; pr.vy = Math.sin(t.angle) * 720;
+            pr.angle = t.angle;
             pr.life = 0.8; pr.maxLife = 0.8; pr.dmg = t.dmg; pr.size = 5; pr.r = 8;
-            pr.color = t.color; pr.owner = 1; pr.kind = 'shot'; pr.glow = false;
-            pr.hitIds.length = 0; pr.hitCount = 0;
+            pr.color = t.color; pr.kind = 'shot'; pr.glow = false;
             pr.critChance = t.critChance || 0; pr.critMul = t.critMul || 2;
-            pr.pierce = 0; pr.bounce = 0; pr.homing = 0; pr.knock = 10;
-            pr.fromWeapon = 'mite_turret'; pr.trail = 0;
+            pr.knock = 10; pr.fromWeapon = t.fromWeapon || 'mite_turret';
           }
           if (!this.headless) Audio.sfx('shot', { vol: 0.2, pitch: 1.4 });
         }

@@ -166,11 +166,10 @@ const HUD = {
         const color = RARITY[rarity].color;
         const cast = w.abilityRuntime.find((a) => a.def === ability);
         const casting = !!(cast && cast.flash > 0);
-        const ready = !cast;
         const frac = cast ? U.clamp(1 - cast.timer / Math.max(0.5, ability.cooldown || 1), 0, 1) : 1;
         Gfx.circle(abX, abY, 23, 'rgba(10,8,16,0.72)', U.rgba(color, 0.7), 2.5);
-        Gfx.icon(ability.icon, abX, abY, 22, (ready || casting) ? ability.color : 'rgba(244,236,216,0.45)');
-        if (cast && !ready && !casting) {
+        Gfx.icon(ability.icon, abX, abY, 22, casting ? ability.color : 'rgba(244,236,216,0.45)');
+        if (cast && !casting) {
           c.save();
           c.beginPath();
           c.moveTo(abX, abY);
